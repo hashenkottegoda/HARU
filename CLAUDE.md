@@ -10,7 +10,7 @@ Private admin web app for HARU Cookies, a home cookie business in Sri Lanka. It 
 
 If the documents disagree, the plan wins. Flag the conflict instead of guessing.
 
-**Current milestone:** M1 (authentication, authorization and app shell) is done and verified (2026-10-18). M0 is done. See `docs/IMPLEMENTATION_PLAN.md` for status. Next: M2 (domain kernel).
+**Current milestone:** M2 (domain kernel), M3 (ingredients and purchase options) and M4 (purchases, stock ledger) are done and verified (2026-10-18). M0 and M1 are done. See `docs/IMPLEMENTATION_PLAN.md` for status. Next: M5 (cookie types and versioned recipes).
 
 ## Stack
 
@@ -33,9 +33,9 @@ pnpm icons             # regenerate favicon/app icons from public/brand/logo.png
 pnpm format            # prettier --write (format:check is part of verify)
 pnpm lint              # eslint
 pnpm typecheck         # next typegen + tsc --noEmit
-pnpm test              # vitest unit tests (pure logic)
+pnpm test              # vitest unit tests (pure logic) + coverage thresholds on lib/** and *.calc.ts
 pnpm test:integration  # vitest against the haru_test Postgres database
-pnpm test:e2e          # playwright (4 viewports + axe + overflow checks), against haru_test
+pnpm test:e2e          # playwright (4 viewports + axe + overflow checks, 2 workers), against haru_test
 pnpm verify            # format:check + lint + typecheck + test + test:integration + build. Run before saying a milestone is done
 ```
 

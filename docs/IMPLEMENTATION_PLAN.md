@@ -1,6 +1,6 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done 2026-10-18 (verified; not yet committed). M2 is next.** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (verified; not yet committed). M5 is next.** See "Progress log" at the end.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
 >
 > References: business rules → `HARU_Admin_System_Plan.md` (the plan), design → `docs/ARCHITECTURE.md` (ARCH).
@@ -90,6 +90,8 @@ Required tests
 
 ## M2: Domain kernel (pure maths, test-first)
 
+> **Done 2026-10-18 (verified, uncommitted).** All golden examples G-01…G-15 pass with literal values. Coverage of `lib/**` and `**/*.calc.ts`: 100 % lines, 97.68 % branches (thresholds enforced in `pnpm test`, D-32). The recipe, scaling and baking calc functions exist as pure functions only; their features start in M5–M8.
+
 **Goal:** all money, unit and costing maths exists as pure, fully tested functions before any UI uses them.
 
 Tasks
@@ -112,6 +114,8 @@ Required tests
 ---
 
 ## M3: Ingredients and purchase options
+
+> **Done 2026-10-18 (verified, uncommitted), together with M4.** The base-unit lock needs the M4 ledger, so both milestones were built and verified together, each with its own migration. Deviations: D-31 (name key), D-34 (extra inventory rules), D-35 (404s).
 
 **Goal:** manage ingredient definitions and their saved pack sizes.
 
@@ -137,6 +141,8 @@ Required tests
 ---
 
 ## M4: Purchases, stock ledger, adjustments and waste
+
+> **Done 2026-10-18 (verified, uncommitted).** Adjustments, waste and opening stock are one page, not dialogs (D-34). Costs for incoming stock are entered per kg / L / piece (D-33). `consumeStock` and `reverseMovements` exist for M8 and are integration-tested.
 
 **Goal:** accurate stock with weighted-average cost and a full audit ledger.
 
@@ -477,3 +483,60 @@ Two reviewer expectations were changed because of deliberate fixes, without weak
 13. pnpm auto-installed Better Auth's optional peers (`mysql2`, `pg`, `kysely`), which the app doesn't use. Consider `autoInstallPeers: false` in M11.
 14. Nonce-based CSP (D-29) and the per-account lockout trade-off (D-25) are revisited in M11. Item 9's notes are done, except rejecting the dev DB password in production (D-27).
 
+
+### 2026-10-18: Ingredients and inventory (M2 + M3 + M4)
+
+The owner asked for "Milestone 3: ingredients and inventory". In this plan that is M3 and M4, and M2 (the maths kernel they depend on) came first. Decisions D-30 to D-36 are in ARCH §10. New pinned packages: decimal.js 10.6.0 and fast-check 4.10.2 (ARCH §11).
+
+**Completed**
+- M2: `lib/decimal.ts`, `lib/money.ts`, `lib/units.ts`, `lib/dates.ts` (Colombo business days), `lib/domain-error.ts`, and `stock.calc.ts`, `recipe.calc.ts`, `scale.calc.ts`, `session.calc.ts`. Golden examples are in `tests/helpers/golden.ts`, with fast-check properties: WAC between bounds, oven shares sum exactly, factor 1 is the identity, pieces round up by less than 1.
+- M3:
+  - Migration `ingredients_and_purchase_options`, with CHECKs.
+  - Ingredient list with search, category filter, show archived, low-stock badge, and cards below 768 px.
+  - Create and edit ingredient: grams per unit by unit; base-unit lock enforced by the service and a DB trigger.
+  - Archive and restore.
+  - Pack sizes: add, edit, archive, restore, with kg/L input and the latest price.
+- M4:
+  - Migration `stock_ledger`: purchases and movements, append-only triggers, sign and reason CHECKs, indexes.
+  - `inventory/service.ts`: `recordPurchase`, `recordStockChange` (opening, adjust in/out, waste), `reversePurchase`, `consumeStock(tx)` and `reverseMovements(tx)`. Each locks rows in id order and writes the movement and the new stock in one transaction.
+  - Purchase form: saved pack size or a new one ("save as pack size" on by default), price pre-filled, inline price-change confirmation, live preview, idempotency key.
+  - Ingredient page: stock, WAC, value, pack sizes, purchase history (the price history), and a paginated ledger with type and date filters.
+- Migration `ingredient_name_key_and_purchase_label` (QA fixes D5 and D6 below).
+- Proxy 404 for malformed ids (D-35). Forms reset with a fresh key when Next shows their page again (D-36). The phone "Add stock" quick action opens the purchase form.
+
+**Verification (after the last code change)**
+- `pnpm verify`: exit 0. Format, lint, typecheck; 631 unit tests (coverage thresholds met); 231 integration tests; build.
+- E2E:
+  - Full suite before the QA fixes: 230 passed, 0 failed, 115 skipped (2 workers).
+  - QA's own full run: 235 passed, 2 failed, and both were D4.
+  - After the fixes, only `tests/e2e/qa4-inventory.spec.ts` was rerun, at the owner's request not to repeat the full suite: 8 passed, 0 failed. It includes the D4 overflow check at all four widths.
+- Required tests now exist and pass for:
+  - every ARCH §8.3 purchase and ledger item: rollback after a forced failure, 10 concurrent purchases, triggers blocking UPDATE/DELETE, replay invariant, idempotency keys, reverse rules
+  - G-04/G-05 through the UI at 360 and 1280
+  - double-clicking "Save purchase"
+  - unauthenticated rejection for all 9 new actions
+
+**Independent QA** (qa-engineer, `*qa4*` test files) confirmed every acceptance criterion it could check. The defects it found are fixed, and each has a test:
+- **D1 (medium-high):** outgoing quantities with more than 4 dp broke the ledger replay (`qty_delta` and `stock_after` were rounded separately). Quantities are now rounded to 4 dp first. The stock check still uses the unrounded request.
+- **D2 (medium):** `consumeStock` accepted fractional pieces. Now refused.
+- **D3 (medium-low):** an archived g pack size could be restored and bought after the ingredient switched to pieces. Changing the base unit now deletes the archived pack sizes, which can't be referenced yet. Purchases also refuse a fractional pack of pieces.
+- **D4 (medium-low):** `BackLink` overflowed at 360/768 with a long unbroken name. It now wraps.
+- **D5 (low):** names such as "ΟΔΟΣ honey" failed the `name_key = lower(name)` CHECK because JavaScript and Postgres lower-case differently. A trigger now sets the key (D-31).
+- **D6 (low):** purchase history showed the pack size's current label. Purchases now store `pack_label`.
+- Also fixed: an archived pack size could be edited through the action. It now has to be restored first.
+
+**Changes to earlier tests and config (disclosed)**
+- `playwright.config.ts`: `workers: 2`, because at 4 one server queued requests for 10 s+ (D-36).
+- `auth.spec.ts`: failed sign-in checks use the 15 s wait the file already used for successful sign-ins.
+- `navigation.spec.ts`: "Add stock" now expects `/inventory/purchases/new`.
+- `qa2-shell.spec.ts`: the long-text check moved to `/recipes` (Inventory is no longer a placeholder).
+
+No assertion was removed or weakened.
+
+**Not done / notes**
+1. No security review was run for this work, because the owner asked for QA only. Recommended before release: the new actions, raw SQL locks and triggers.
+2. A well-formed but unknown id gives a soft 404 (200 + `noindex`) (D-35).
+3. QA observations, not defects:
+   - Editing a pack size's latest price needs no confirmation (it is an explicit edit).
+   - `consumeStock` callers must keep their idempotency keys distinct from `manual:` and `purchase:` (baking uses `bake:…`).
+4. The dashboard low-stock card is M9.
