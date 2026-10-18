@@ -12,6 +12,18 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias },
   test: {
+    // ARCHITECTURE §8.1: ≥ 95 % lines and branches on lib/ and the pure *.calc.ts files.
+    // db.ts and lib/auth/ need a database, so the integration suite covers them instead.
+    coverage: {
+      provider: "v8",
+      include: ["src/lib/**/*.ts", "src/**/*.calc.ts"],
+      exclude: ["src/lib/db.ts", "src/lib/auth/**", "src/**/*.test.ts"],
+      reporter: ["text-summary", "text"],
+      thresholds: {
+        "src/lib/**/*.ts": { lines: 95, branches: 95 },
+        "src/**/*.calc.ts": { lines: 95, branches: 95 },
+      },
+    },
     projects: [
       {
         extends: true,

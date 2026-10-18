@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseDatabaseEnv, parseEnv } from "./env";
 
 const valid = {
@@ -76,5 +76,23 @@ describe("parseDatabaseEnv", () => {
     expect(() => parseDatabaseEnv({ DATABASE_URL: "mysql://localhost/haru" })).toThrow(
       /^Invalid environment variables: DATABASE_URL\./,
     );
+  });
+});
+
+describe("getEnv and getDatabaseEnv", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("read process.env once and cache the result", async () => {
+    for (const [key, value] of Object.entries(valid)) vi.stubEnv(key, value);
+    const { getDatabaseEnv, getEnv } = await import("./env");
+    expect(getEnv().BETTER_AUTH_URL).toBe(valid.BETTER_AUTH_URL);
+    expect(getDatabaseEnv().DATABASE_URL).toBe(valid.DATABASE_URL);
+    vi.stubEnv("BETTER_AUTH_URL", "https://changed.example.lk");
+    expect(getEnv().BETTER_AUTH_URL).toBe(valid.BETTER_AUTH_URL);
+    expect(getEnv()).toBe(getEnv());
+    expect(getDatabaseEnv()).toBe(getDatabaseEnv());
   });
 });
