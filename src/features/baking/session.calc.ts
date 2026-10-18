@@ -2,14 +2,9 @@
 import { Decimal, SCALE, roundTo, type Decimal as DecimalValue } from "@/lib/decimal";
 import { isCount, scaleRecipe, type ScaleLineInput } from "@/features/calculator/scale.calc";
 
-/** Oven cost = minutes / 60 × rate (Rs per hour). Zero minutes is allowed. */
-export function ovenCost(input: { ovenMinutes: number; ovenRate: DecimalValue }): DecimalValue {
-  if (!(input.ovenMinutes >= 0) || Math.floor(input.ovenMinutes) !== input.ovenMinutes) {
-    throw new RangeError("Oven minutes must be a whole number of at least 0");
-  }
-  // Multiply before dividing by 60, so 45 min × Rs. 150 is exactly 112.5.
-  return new Decimal(input.ovenMinutes).times(input.ovenRate).div(60);
-}
+// The oven formula lives with the calculator's scaling, which baking already builds on, so the
+// calculator's expected oven time (§4.10) can use it without importing baking.
+export { ovenCost } from "@/features/calculator/scale.calc";
 
 const STEP = new Decimal(1).div(new Decimal(10).pow(SCALE.money));
 

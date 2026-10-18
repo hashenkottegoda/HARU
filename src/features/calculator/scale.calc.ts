@@ -115,3 +115,33 @@ export function stockShortages(
   }
   return shortages;
 }
+
+/** Oven cost = minutes / 60 × rate (Rs per hour). Zero minutes is allowed. */
+export function ovenCost(input: { ovenMinutes: number; ovenRate: DecimalValue }): DecimalValue {
+  if (!(input.ovenMinutes >= 0) || Math.floor(input.ovenMinutes) !== input.ovenMinutes) {
+    throw new RangeError("Oven minutes must be a whole number of at least 0");
+  }
+  // Multiply before dividing by 60, so 45 min × Rs. 150 is exactly 112.5.
+  return new Decimal(input.ovenMinutes).times(input.ovenRate).div(60);
+}
+
+/**
+ * A calculation's estimated cost with the optional expected oven time (§4.10): one cookie type,
+ * so it takes all of the oven cost. Without oven minutes the total is the ingredient cost.
+ */
+export function estimatedTotal(input: {
+  ingredientCost: DecimalValue;
+  cookies: number;
+  ovenMinutes: number | null;
+  ovenRate: DecimalValue;
+}): { ovenCost: DecimalValue | null; totalCost: DecimalValue; costPerCookie: DecimalValue } {
+  if (!isCount(input.cookies)) {
+    throw new RangeError("cookies must be a whole number of at least 1");
+  }
+  const oven =
+    input.ovenMinutes === null
+      ? null
+      : ovenCost({ ovenMinutes: input.ovenMinutes, ovenRate: input.ovenRate });
+  const totalCost = oven ? input.ingredientCost.plus(oven) : input.ingredientCost;
+  return { ovenCost: oven, totalCost, costPerCookie: totalCost.div(input.cookies) };
+}

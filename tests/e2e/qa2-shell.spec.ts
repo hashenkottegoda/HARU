@@ -26,20 +26,20 @@ async function waitForDrawer(page: Page): Promise<Locator> {
 // qa-shell.spec.ts skips its long-text checks when the target element is missing, so a broken
 // selector or a removed element would pass silently. Here each element is expected to exist at
 // the widths where it is shown, and the test fails if it doesn't.
-const CALCULATOR_SUMMARY = "Scale a recipe to any number and size of cookies.";
+const BAKING_SUMMARY = "Baking sessions, oven time and production costs.";
 
 test("long unbroken names wrap in every shared text slot (no silent skip)", async ({ page }) => {
-  // Calculator is still a placeholder (M6); Inventory and Recipes stopped being ones in M3/M5.
-  await gotoReady(page, "/calculator");
+  // Baking is still a placeholder (M7); Inventory, Recipes and Calculator stopped being ones.
+  await gotoReady(page, "/baking");
   const main = page.getByRole("main");
   const slots: [string, Locator][] = [
-    ["PageHeader title", main.getByRole("heading", { level: 1, name: "Calculator" })],
-    ["PageHeader description", main.getByText(CALCULATOR_SUMMARY)],
+    ["PageHeader title", main.getByRole("heading", { level: 1, name: "Baking" })],
+    ["PageHeader description", main.getByText(BAKING_SUMMARY)],
     ["EmptyState title", main.getByRole("heading", { level: 2, name: "Not built yet" })],
     ["EmptyState description", main.getByText(/This section arrives in milestone/)],
   ];
   if (isPhone(page)) {
-    slots.push(["phone top bar title", page.getByRole("banner").getByText("Calculator")]);
+    slots.push(["phone top bar title", page.getByRole("banner").getByText("Baking")]);
   }
   for (const [label, locator] of slots) {
     await expect(locator, `${label} is shown`).toBeVisible();

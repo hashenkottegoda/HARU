@@ -451,3 +451,12 @@ export async function listRecipeFormIngredients(): Promise<RecipeFormIngredient[
     };
   });
 }
+
+/** Stock on hand per ingredient, in the base unit, for stock warnings (§4.8). */
+export async function stockLevels(ingredientIds: readonly string[]): Promise<Map<string, string>> {
+  const rows = await db.ingredient.findMany({
+    where: { id: { in: [...new Set(ingredientIds)] } },
+    select: { id: true, stockQty: true },
+  });
+  return new Map(rows.map((row) => [row.id, str(row.stockQty)]));
+}

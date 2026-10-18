@@ -137,3 +137,14 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Printable sheets (ARCH §7.6): A4 with a quiet margin; the app shell hides itself (print:hidden). */
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+  body {
+    background-color: var(--card);
+  }
+}

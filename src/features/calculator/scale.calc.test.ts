@@ -1,10 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { G01, G02, G03, G06 } from "../../../tests/helpers/golden";
+import { G01, G02, G03, G06, G09 } from "../../../tests/helpers/golden";
 import { Decimal } from "@/lib/decimal";
 import { formatFactor, formatLKR } from "@/lib/money";
 import {
+  estimatedTotal,
   isCount,
+  ovenCost,
   scaleRecipe,
   stockShortages,
   wholePieces,
@@ -173,5 +175,44 @@ describe("isCount", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("estimatedTotal (expected oven time, §4.10)", () => {
+  it("adds G-09's oven share: 45 min × Rs. 150/h = Rs. 112.50 to Rs. 351.00 for 12 cookies", () => {
+    const result = estimatedTotal({
+      ingredientCost: d("351"),
+      cookies: 12,
+      ovenMinutes: G09.ovenMinutes,
+      ovenRate: d(G09.ovenRate),
+    });
+    expect(result.ovenCost?.toString()).toBe("112.5");
+    expect(result.totalCost.toString()).toBe("463.5");
+    expect(result.costPerCookie.toString()).toBe("38.625");
+    expect(ovenCost({ ovenMinutes: 45, ovenRate: d("150") }).toString()).toBe("112.5");
+  });
+
+  it("is the ingredient cost alone without oven minutes, and adds nothing for 0 minutes", () => {
+    expect(
+      estimatedTotal({
+        ingredientCost: d("351"),
+        cookies: 12,
+        ovenMinutes: null,
+        ovenRate: d("150"),
+      }),
+    ).toEqual({ ovenCost: null, totalCost: d("351"), costPerCookie: d("29.25") });
+    const zero = estimatedTotal({
+      ingredientCost: d("351"),
+      cookies: 12,
+      ovenMinutes: 0,
+      ovenRate: d("150"),
+    });
+    expect([zero.ovenCost?.toString(), zero.costPerCookie.toString()]).toEqual(["0", "29.25"]);
+  });
+
+  it("rejects a cookie count that isn't a whole number of at least 1", () => {
+    expect(() =>
+      estimatedTotal({ ingredientCost: d("1"), cookies: 0, ovenMinutes: null, ovenRate: d("150") }),
+    ).toThrow(RangeError);
   });
 });

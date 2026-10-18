@@ -27,7 +27,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
       {/* Laptop and desktop sidebar */}
       <nav
         aria-label="Main"
-        className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r bg-card px-4 py-6 lg:flex"
+        className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r bg-card px-4 py-6 lg:flex print:hidden"
       >
         <Link href="/" className="flex items-center gap-3 rounded-lg px-2 py-1">
           <BrandLogo size="sm" decorative eager />
@@ -40,7 +40,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
       {/* Tablet icon rail */}
       <nav
         aria-label="Main"
-        className="sticky top-0 hidden h-dvh w-20 shrink-0 flex-col items-center gap-4 overflow-y-auto border-r bg-card py-4 md:flex lg:hidden"
+        className="sticky top-0 hidden h-dvh w-20 shrink-0 flex-col items-center gap-4 overflow-y-auto border-r bg-card py-4 md:flex lg:hidden print:hidden"
       >
         <Link
           href="/"
@@ -55,7 +55,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-2 md:hidden">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-2 md:hidden print:hidden">
           <NavDrawer footer={account} />
           <BrandLogo size="sm" eager />
           <p className="min-w-0 truncate font-heading text-lg font-semibold">
@@ -66,7 +66,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-screen-2xl min-w-0 flex-1 px-4 pt-6 pb-28 outline-none md:px-6 md:pb-10 lg:px-8"
+          className="mx-auto w-full max-w-screen-2xl min-w-0 flex-1 px-4 pt-6 pb-28 outline-none md:px-6 md:pb-10 lg:px-8 print:max-w-none print:p-0"
         >
           {children}
         </main>
@@ -75,7 +75,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
       {/* Phone quick actions */}
       <nav
         aria-label="Quick actions"
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
         <ul className="grid grid-cols-3">
           {QUICK_ACTIONS.map(({ href, label, icon: Icon }) => (
