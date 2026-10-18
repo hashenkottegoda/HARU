@@ -1,6 +1,11 @@
 // Baking session costs and oven allocation (ARCHITECTURE §4.9). Pure: no I/O, no Prisma.
 import { Decimal, SCALE, roundTo, type Decimal as DecimalValue } from "@/lib/decimal";
-import { isCount, scaleRecipe, type ScaleLineInput } from "@/features/calculator/scale.calc";
+import {
+  isCount,
+  ovenCost,
+  scaleRecipe,
+  type ScaleLineInput,
+} from "@/features/calculator/scale.calc";
 
 // The oven formula lives with the calculator's scaling, which baking already builds on, so the
 // calculator's expected oven time (§4.10) can use it without importing baking.
@@ -105,5 +110,74 @@ export function consumptionForItem(input: {
       scaledQty: line.displayQty,
       deductedQty: line.costQty,
     })),
+  };
+}
+
+export type SessionItemInput = {
+  lines: readonly ScaleLineInput[];
+  baseDoughG: DecimalValue;
+  cookieWeightG: DecimalValue;
+  cookiesProduced: number;
+  wasteCount: number;
+};
+
+/**
+ * A whole session's estimate (§4.9, §4.10): each item scaled to its cookies produced, the oven
+ * split by raw dough weight, and the totals. Used by the draft editor's live preview and by the
+ * server when it saves the draft, so both show the same numbers. Nothing is rounded but the oven
+ * shares (to 4 dp, so they add up exactly).
+ */
+export function estimateSession(input: {
+  items: readonly SessionItemInput[];
+  ovenMinutes: number;
+  ovenRate: DecimalValue;
+}) {
+  if (input.items.length === 0) throw new RangeError("A session needs at least one item");
+  const scaled = input.items.map((item) =>
+    scaleRecipe({
+      lines: item.lines,
+      baseDoughG: item.baseDoughG,
+      cookies: item.cookiesProduced,
+      cookieWeightG: item.cookieWeightG,
+    }),
+  );
+  const oven = roundTo(
+    ovenCost({ ovenMinutes: input.ovenMinutes, ovenRate: input.ovenRate }),
+    SCALE.money,
+  );
+  const shares = allocateOven(
+    oven,
+    scaled.map((result) => result.totalDoughG),
+  );
+  const items = input.items.map((item, index) => {
+    const result = scaled[index];
+    const share = shares[index];
+    if (!result || !share) throw new Error("An item has no estimate");
+    return {
+      ...result,
+      ovenCost: share,
+      ...itemCosts({
+        ingredientCost: result.ingredientCost,
+        ovenCost: share,
+        cookiesProduced: item.cookiesProduced,
+        wasteCount: item.wasteCount,
+      }),
+    };
+  });
+  const totals = sessionTotals({
+    items: items.map((item, index) => ({
+      ingredientCost: item.ingredientCost,
+      cookiesProduced: input.items[index]?.cookiesProduced ?? 0,
+    })),
+    ovenCost: oven,
+  });
+  const saleableCount = items.reduce((sum, item) => sum + item.saleableCount, 0);
+  return {
+    items,
+    ovenCost: oven,
+    ...totals,
+    saleableCount,
+    costPerSaleable: saleableCount === 0 ? null : totals.totalCost.div(saleableCount),
+    complete: items.every((item) => item.complete),
   };
 }

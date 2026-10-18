@@ -6,6 +6,7 @@ import { formatLKR } from "@/lib/money";
 import {
   allocateOven,
   consumptionForItem,
+  estimateSession,
   itemCosts,
   ovenCost,
   sessionTotals,
@@ -160,5 +161,102 @@ describe("consumptionForItem", () => {
       { ingredientId: "egg", scaledQty: d("1.4"), deductedQty: d("2") },
       { ingredientId: "flour", scaledQty: d("420"), deductedQty: d("420") },
     ]);
+  });
+});
+
+describe("estimateSession", () => {
+  // A flour-only dough at Rs. 1/g: ingredient cost = dough grams.
+  const flour = (grams: string) => ({
+    lines: [{ ingredientId: "flour", unit: "G" as const, qty: d(grams), unitCost: d("1") }],
+    baseDoughG: d(grams),
+  });
+  const item = (weightG: string, cookiesProduced: number, wasteCount = 0) => ({
+    ...flour("600"),
+    cookieWeightG: d(weightG),
+    cookiesProduced,
+    wasteCount,
+  });
+
+  it("G-07: two doughs share the oven by weight, and the totals add up", () => {
+    const result = estimateSession({
+      items: [item("50", 12), item("75", 12, 2)],
+      ovenMinutes: G07.ovenMinutes,
+      ovenRate: d(G07.ovenRate),
+    });
+    expect(fixed(result.items.map((i) => i.ovenCost))).toEqual(G07.shares);
+    expect(result.items.map((i) => i.totalDoughG.toFixed())).toEqual(G07.doughsG);
+    expect(result.items.map((i) => i.totalCost.toFixed())).toEqual(["690", "1035"]);
+    expect(result.items.map((i) => i.costPerCookie.toFixed())).toEqual(["57.5", "86.25"]);
+    expect(result.items[1]?.costPerSaleable?.toFixed()).toBe("103.5");
+    expect(result).toMatchObject({ totalCookies: 24, saleableCount: 22, complete: true });
+    expect(result.ovenCost.toFixed(4)).toBe(G07.ovenCost);
+    expect(result.totalCost.toFixed()).toBe("1725");
+    expect(result.costPerCookie.toFixed()).toBe("71.875");
+  });
+
+  it("G-08: three equal doughs, the leftover 0.0001 goes to the first", () => {
+    // 40 min × Rs. 150 = Rs. 100.
+    const result = estimateSession({
+      items: [item("50", 10), item("50", 10), item("50", 10)],
+      ovenMinutes: 40,
+      ovenRate: d("150"),
+    });
+    expect(fixed(result.items.map((i) => i.ovenCost))).toEqual(G08.shares);
+  });
+
+  it("G-09: a single type takes all of the oven", () => {
+    const result = estimateSession({
+      items: [item("70", 12)],
+      ovenMinutes: G09.ovenMinutes,
+      ovenRate: d(G09.ovenRate),
+    });
+    expect(fixed(result.items.map((i) => i.ovenCost))).toEqual(G09.shares);
+  });
+
+  it("G-11: per cookie produced, waste included; per saleable for information", () => {
+    // 24 × 41.6666… g isn't 4 dp, so price the 1,200 g dough at Rs. 1,000 instead.
+    const result = estimateSession({
+      items: [
+        {
+          lines: [
+            { ingredientId: "mix", unit: "G", qty: d("1200"), unitCost: d("1000").div(1200) },
+          ],
+          baseDoughG: d("1200"),
+          cookieWeightG: d("50"),
+          cookiesProduced: G11.cookiesProduced,
+          wasteCount: G11.wasteCount,
+        },
+      ],
+      ovenMinutes: 90,
+      ovenRate: d("150"),
+    });
+    expect(formatLKR(result.costPerCookie)).toBe(G11.costPerCookie);
+    expect(result.costPerCookie.toString().startsWith(G11.costPerCookieExactPrefix)).toBe(true);
+    expect(result.saleableCount).toBe(G11.saleable);
+    expect(formatLKR(result.costPerSaleable ?? "0")).toBe(G11.costPerSaleable);
+    expect(formatLKR(result.items[0]?.costPerCookie ?? "0")).toBe(G11.costPerCookie);
+  });
+
+  it("flags missing prices, has no per-saleable cost when all is wasted, and needs an item", () => {
+    const result = estimateSession({
+      items: [
+        {
+          lines: [{ ingredientId: "sugar", unit: "G", qty: d("600"), unitCost: null }],
+          baseDoughG: d("600"),
+          cookieWeightG: d("50"),
+          cookiesProduced: 12,
+          wasteCount: 12,
+        },
+      ],
+      ovenMinutes: 0,
+      ovenRate: d("150"),
+    });
+    expect(result.complete).toBe(false);
+    expect(result.totalCost.isZero()).toBe(true);
+    expect(result.costPerSaleable).toBeNull();
+    expect(result.items[0]?.costPerSaleable).toBeNull();
+    expect(() => estimateSession({ items: [], ovenMinutes: 0, ovenRate: d("150") })).toThrow(
+      RangeError,
+    );
   });
 });
