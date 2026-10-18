@@ -12,6 +12,7 @@ const ID_ROUTES: readonly RegExp[] = [
   /^\/recipes\/(?!new\/?$)([^/]+)(?:\/edit|\/versions\/new)?\/?$/,
   /^\/recipes\/(?!new\/)([^/]+)\/versions\/(?!new\/?$)([^/]+)\/?$/,
   /^\/calculator\/(?!(?:saved|print)\/?$)([^/]+)(?:\/print)?\/?$/,
+  /^\/baking\/(?!new\/?$)([^/]+)(?:\/edit)?\/?$/,
 ];
 
 /** True when `pathname` is a dynamic admin route whose id segment can't be a UUID. */

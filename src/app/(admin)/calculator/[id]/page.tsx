@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Printer, RefreshCw, TriangleAlert } from "lucide-react";
+import { CookingPot, Printer, RefreshCw, TriangleAlert } from "lucide-react";
 import { ArchivedBadge } from "@/components/data/ArchivedBadge";
 import { Stat } from "@/components/data/Stat";
 import { BackLink } from "@/components/layout/BackLink";
@@ -57,6 +57,14 @@ export default async function SavedCalculationPage({ params }: PageProps<"/calcu
                 <Link href={`/calculator?${recalculate.toString()}`}>
                   <RefreshCw aria-hidden="true" />
                   Recalculate with current prices
+                </Link>
+              </Button>
+            )}
+            {!calculation.typeArchived && (
+              <Button asChild variant="outline">
+                <Link href={`/baking/new?calculation=${calculation.id}`}>
+                  <CookingPot aria-hidden="true" />
+                  Start a baking session
                 </Link>
               </Button>
             )}

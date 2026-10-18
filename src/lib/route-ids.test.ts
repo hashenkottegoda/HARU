@@ -20,6 +20,8 @@ describe("hasMalformedId", () => {
     `/recipes/nope/versions/${ID}`,
     "/calculator/nope",
     "/calculator/nope/print",
+    "/baking/nope",
+    "/baking/nope/edit",
   ])("flags %s", (path) => {
     expect(hasMalformedId(path)).toBe(true);
   });
@@ -46,6 +48,10 @@ describe("hasMalformedId", () => {
     "/calculator/print",
     `/calculator/${ID}/print`,
     `/calculator/${ID}`,
+    "/baking",
+    "/baking/new",
+    `/baking/${ID}`,
+    `/baking/${ID}/edit`,
     // Not an id route at all: Next's own routing answers 404.
     "/inventory/x/unknown",
     "/settings/x/y",
