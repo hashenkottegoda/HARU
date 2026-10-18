@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SCALE, parseDecimal, toDbString } from "@/lib/decimal";
 import { isIsoDay } from "@/lib/dates";
+import { hasNoNul } from "@/lib/names";
 
 // Shared by the session editor and the server (ARCH §3.2). The client sends inputs only: the
 // server recomputes every cost (ARCH §9). Nothing here goes through a JS float.
@@ -17,7 +18,9 @@ export const sessionIdSchema = z.uuid({ error: "Unknown baking session" });
 const lockVersion = z
   .number({ error: "Reload the page and try again" })
   .int("Reload the page and try again")
-  .min(0, "Reload the page and try again");
+  .min(0, "Reload the page and try again")
+  // The column is a 32-bit integer.
+  .max(2_147_483_647, "Reload the page and try again");
 
 /** A whole number typed in a text field, between min and max. */
 function wholeNumber(label: string, min: number, max: number, required: string) {
@@ -109,7 +112,7 @@ const sessionFields = z
       .trim()
       .max(1000, "Notes can be at most 1000 characters")
       // Postgres text can't store a NUL character (it would fail the save, not validate).
-      .refine((value) => !value.includes("\u0000"), "Notes can't contain a NUL character")
+      .refine(hasNoNul, "Notes can't contain a NUL character")
       .optional()
       .transform((value) => value || null),
     items: z
@@ -186,3 +189,27 @@ export const sessionFiltersSchema = z.object({
   to: filterDay,
 });
 export type SessionFilters = z.output<typeof sessionFiltersSchema>;
+
+// ---------------------------------------------------------------------------
+// Confirmation and correction (M8)
+// ---------------------------------------------------------------------------
+
+/** Confirming needs the draft version that was reviewed (optimistic locking, §6.2). */
+export const confirmSessionSchema = z.object({ sessionId: sessionIdSchema, lockVersion });
+export type ConfirmSessionInput = z.output<typeof confirmSessionSchema>;
+
+export const reverseSessionSchema = z.object({
+  sessionId: sessionIdSchema,
+  reason: z
+    .string({ error: "Enter the reason for reversing" })
+    .trim()
+    .min(1, "Enter the reason for reversing")
+    .max(500, "The reason can be at most 500 characters")
+    // Postgres text can't store a NUL character.
+    .refine(hasNoNul, "The reason can't contain a NUL character")
+    .transform((value) => value.replace(/\s+/g, " ")),
+});
+export type ReverseSessionInput = z.output<typeof reverseSessionSchema>;
+
+export const duplicateSessionSchema = z.object({ sessionId: sessionIdSchema });
+export type DuplicateSessionInput = z.output<typeof duplicateSessionSchema>;

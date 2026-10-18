@@ -65,7 +65,14 @@ describe("every Server Action requires an admin", () => {
     }
     expect(ids).toContain("calculator/actions.ts → saveCalculation");
     expect(ids).toContain("calculator/actions.ts → archiveCalculation");
-    for (const name of ["createBakingDraft", "updateBakingDraft", "cancelBakingDraft"]) {
+    for (const name of [
+      "createBakingDraft",
+      "updateBakingDraft",
+      "cancelBakingDraft",
+      "confirmBakingSession",
+      "reverseBakingSession",
+      "duplicateBakingSession",
+    ]) {
       expect(ids).toContain(`baking/actions.ts → ${name}`);
     }
   });

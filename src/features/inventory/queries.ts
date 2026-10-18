@@ -460,3 +460,19 @@ export async function stockLevels(ingredientIds: readonly string[]): Promise<Map
   });
   return new Map(rows.map((row) => [row.id, str(row.stockQty)]));
 }
+
+/** Stock and current WAC per ingredient, for baking's confirm preview (M8). */
+export async function stockAndCost(
+  ingredientIds: readonly string[],
+): Promise<Map<string, { stockQty: string; avgUnitCost: string | null }>> {
+  const rows = await db.ingredient.findMany({
+    where: { id: { in: [...new Set(ingredientIds)] } },
+    select: { id: true, stockQty: true, avgUnitCost: true },
+  });
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { stockQty: str(row.stockQty), avgUnitCost: row.avgUnitCost && str(row.avgUnitCost) },
+    ]),
+  );
+}
