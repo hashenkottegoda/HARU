@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 /** The page itself must never scroll sideways (ARCHITECTURE §7.4). */
 export async function expectNoHorizontalOverflow(page: Page) {
@@ -52,4 +52,18 @@ export function isPhone(page: Page) {
 export async function gotoReady(page: Page, path: string) {
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+/**
+ * Waits until React has hydrated the element (attached its props). Typing or clicking before
+ * then can be lost or trigger a native form submit.
+ */
+export async function waitForHydration(locator: Locator) {
+  await expect
+    .poll(() =>
+      locator.evaluate((element) =>
+        Object.keys(element).some((key) => key.startsWith("__reactProps")),
+      ),
+    )
+    .toBe(true);
 }

@@ -1,4 +1,8 @@
+import "dotenv/config";
+import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
+import { assertTestDatabaseUrl } from "./tests/helpers/test-database";
+import { ADMIN_STATE } from "./tests/e2e/fixtures/paths";
 
 const PORT = 3100;
 const baseURL = `http://127.0.0.1:${PORT}`;
@@ -21,18 +25,31 @@ export default defineConfig({
     baseURL,
     trace: "retain-on-failure",
   },
-  projects: Object.entries(VIEWPORTS).map(([name, viewport]) => ({
-    name,
-    use: {
-      ...devices["Desktop Chrome"],
-      viewport,
-      hasTouch: viewport.width < 768,
-    },
-  })),
+  projects: [
+    // Seeds an admin in haru_test and saves a signed-in browser state (tests/e2e/auth.setup.ts).
+    { name: "setup", testMatch: /auth\.setup\.ts$/ },
+    ...Object.entries(VIEWPORTS).map(([name, viewport]) => ({
+      name,
+      dependencies: ["setup"],
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport,
+        hasTouch: viewport.width < 768,
+        storageState: ADMIN_STATE,
+      },
+    })),
+  ],
   // Tests run against a production build, so dev-only overlays don't affect axe or layout.
+  // The app under test uses the guarded haru_test database (never the dev DB) and a secret
+  // generated for this run, so no real secret is needed or committed.
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,
-    url: baseURL,
+    url: `${baseURL}/login`,
+    env: {
+      DATABASE_URL: assertTestDatabaseUrl(process.env.DATABASE_URL_TEST),
+      BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
+      BETTER_AUTH_URL: baseURL,
+    },
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
   },

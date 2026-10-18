@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
-// Baseline security headers (ARCHITECTURE §9). A nonce-based Content-Security-Policy
-// needs proxy.ts and is added with authentication (M1) and reviewed in M11.
+// Baseline security headers (ARCHITECTURE §9). The nonce-based Content-Security-Policy is
+// deferred to M11 (D-29): a per-request nonce would make every page dynamic, against D-15.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

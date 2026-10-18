@@ -43,8 +43,9 @@ const colourRules = [
 ];
 
 // Prisma is used only in queries.ts / service.ts and a few infrastructure folders (CLAUDE.md).
+// lib/auth/auth.ts is allowed by name (Better Auth's adapter needs the client), not the folder.
 const prismaMessage =
-  "Prisma is only used in features/*/queries.ts, features/*/service.ts, lib/db.ts, prisma/, scripts/ and tests/.";
+  "Prisma is only used in features/*/queries.ts, features/*/service.ts, lib/db.ts, lib/auth/auth.ts, prisma/, scripts/ and tests/.";
 const PRISMA_MODULE = "/(?:^@prisma\\/|generated\\/prisma|(?:^@\\/|\\/)lib\\/db$|^\\.\\.?\\/db$)/";
 const prismaImports = {
   patterns: [
@@ -121,6 +122,7 @@ export default defineConfig([
       "src/features/*/queries.ts",
       "src/features/*/service.ts",
       "src/lib/db.ts",
+      "src/lib/auth/auth.ts",
     ],
     rules: {
       "no-restricted-imports": ["error", prismaImports],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Menu } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,14 @@ import {
 import { NavList } from "./NavList";
 
 // Left drawer with the full navigation. Radix Dialog traps focus and closes on Escape.
-export function NavDrawer({ triggerLabel = "Open menu" }: { triggerLabel?: string }) {
+export function NavDrawer({
+  triggerLabel = "Open menu",
+  footer,
+}: {
+  triggerLabel?: string;
+  /** Shown below the links, e.g. the account menu. */
+  footer?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -33,9 +40,12 @@ export function NavDrawer({ triggerLabel = "Open menu" }: { triggerLabel?: strin
             <SheetDescription>Main menu</SheetDescription>
           </div>
         </SheetHeader>
-        <nav aria-label="Main" className="overflow-y-auto px-3 pb-4">
-          <NavList onNavigate={() => setOpen(false)} />
-        </nav>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4">
+          <nav aria-label="Main">
+            <NavList onNavigate={() => setOpen(false)} />
+          </nav>
+          {footer && <div className="mt-auto">{footer}</div>}
+        </div>
       </SheetContent>
     </Sheet>
   );

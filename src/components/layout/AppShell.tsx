@@ -11,8 +11,10 @@ import { QUICK_ACTIONS } from "./nav-items";
  * - < 768 px: top bar with a drawer, plus a sticky quick-action bar at the bottom.
  * - 768–1023 px: icon rail; the drawer gives the full labels on demand.
  * - ≥ 1024 px: persistent sidebar.
+ *
+ * `account` (who is signed in + sign out) sits at the foot of the sidebar and of the drawer.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, account }: { children: ReactNode; account: ReactNode }) {
   return (
     <div className="flex min-h-dvh">
       <a
@@ -32,6 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="font-heading text-xl font-semibold">HARU Cookies</span>
         </Link>
         <NavList />
+        <div className="mt-auto">{account}</div>
       </nav>
 
       {/* Tablet icon rail */}
@@ -46,14 +49,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <BrandLogo size="sm" decorative eager />
         </Link>
-        <NavDrawer triggerLabel="Expand menu" />
+        <NavDrawer triggerLabel="Expand menu" footer={account} />
         <NavList variant="rail" />
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
         <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-2 md:hidden">
-          <NavDrawer />
+          <NavDrawer footer={account} />
           <BrandLogo size="sm" eager />
           <p className="min-w-0 truncate font-heading text-lg font-semibold">
             <CurrentSectionTitle />

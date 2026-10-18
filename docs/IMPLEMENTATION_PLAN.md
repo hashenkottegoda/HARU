@@ -1,6 +1,6 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (`9178a59`, independently re-verified 2026-10-18); the M1 shell is done; M1 auth is next.** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done 2026-10-18 (verified; not yet committed). M2 is next.** See "Progress log" at the end.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
 >
 > References: business rules → `HARU_Admin_System_Plan.md` (the plan), design → `docs/ARCHITECTURE.md` (ARCH).
@@ -57,7 +57,7 @@ Required tests
 
 ## M1: Authentication, authorization and app shell
 
-> **Partly done 2026-10-18 (pulled forward at the owner's request):** the shell (sidebar, icon rail, top bar + drawer + quick-action bar, skip link), the empty section pages, `not-found.tsx`, `loading.tsx` and `(admin)/error.tsx`. Their e2e tests (keyboard navigation, drawer focus trap and Escape, overflow + axe at 4 widths for the shell and 404) pass. **Still to do:** everything about auth and settings: Better Auth, `requireAdmin()`/`getAdmin()`, `proxy.ts`, `/login`, user menu + sign-out, `requireAdmin()` on every page, `settings` table + seed + page, `lib/action-result.ts`, `admin:create`.
+> **Done 2026-10-18 (verified, uncommitted at the time of writing).** Every acceptance criterion and required test is met, except "new sessions use the new oven rate", which the plan verifies in M7. The shell was pulled forward with M0. Deviations: auth and settings share one migration, `init_auth_settings` (D-28), and login posts to Better Auth's HTTP endpoint rather than a Server Action (D-24). See the progress log.
 
 **Goal:** admins can sign in, and every page and action is protected. A responsive shell with navigation exists.
 
@@ -431,4 +431,49 @@ Defects it found, now fixed with tests:
    - Allow-list only the specific `src/lib/auth/*` files that need Prisma, not the whole folder.
    - Never call `requireAdmin` inside a `"use cache"` scope.
    - Keep the static CSP limited to `frame-ancestors` once `proxy.ts` adds a nonce CSP.
+
+### 2026-10-18: M1 authentication, authorization and settings
+
+The owner asked for "Milestone 2: admin authentication and authorization". In this plan that is **M1**, which also holds the settings page, so both were built. Decisions D-24 to D-29 are in ARCH §10. Better Auth 1.7.10 is pinned (ARCH §11).
+
+**Completed**
+- Better Auth: email/password, sign-up disabled, Prisma adapter, DB-backed sessions (httpOnly, SameSite=Lax, Secure on https, 7 days), no cookie cache. Tables `users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_rate_limits`, `auth_sign_in_attempts`, `settings` (migration `20261018024236_init_auth_settings`, with CHECKs for lower-case emails, attempt counts and setting keys).
+- `src/lib/auth/guard.ts`: `requireAdmin()` / `getAdmin()` (per-request React `cache`, never `"use cache"`), rejecting missing, forged, expired, deleted and disabled sessions. Called by every `(admin)` page, by the layout through the account menu (inside `<Suspense>`), and as the first statement of every Server Action.
+- `src/proxy.ts`: signed-out visitors go to `/login?next=…`; `/api/*` gets 401. UX only.
+- `/api/auth/[...all]` forwards only `POST /api/auth/sign-in/email` with a JSON body; everything else is 404 (or 415 for non-JSON).
+- Sign-in rate limits: 5 per 60 s per IP (Better Auth, DB storage) and 10 per 15 min per account (SHA-256 of the email, atomic upsert, cleared on success, old rows pruned).
+- `/login`: logo, RHF + Zod form, one generic error, loading state, focus moved to the error, `method="post"`, safe `next` deep link. Account menu with name, email and "Sign out" in the sidebar and drawer; sign-out ends the session and fully reloads `/login`.
+- `pnpm admin:create` (`--reset` resets the password and revokes all sessions): name, email, password with no echo, ≥ 12 characters.
+- `lib/action-result.ts`. `env.ts` requires `BETTER_AUTH_SECRET` (≥ 32) and `BETTER_AUTH_URL` (https, or http on localhost); `lib/db.ts` only needs the database keys, so `next build` works without the secret.
+- Settings page: oven rate editable (Zod: > 0, ≤ 100,000, ≤ 2 dp, BigInt cents), stored at 4 dp with `updated_by_id`; `pnpm db:seed` creates `oven_rate_lkr_per_hour = 150.0000`.
+- E2E runs against `haru_test` with a per-run secret and a signed-in `setup` project (D-26).
+
+**Independent QA** (qa-engineer) added `redirect.qa3.test.ts`, `qa3-auth-settings-edges.test.ts` (44 tests) and `qa3-auth.spec.ts` (12 tests × 4 widths). Defects, all fixed:
+- **High:** open redirect: `/login?next=/.//evil.example` normalised to `//evil.example` and was followed after sign-in (and by the signed-in redirect). `safeRedirectPath` now re-checks the normalised path.
+- **Medium:** keyboard focus dropped to `<body>` after a failed sign-in (WCAG 2.4.3), because the submit button is disabled while pending. The login error and the settings form's non-field error now take focus.
+- **Low:** the sign-in endpoint accepted form-encoded bodies, contradicting ARCH §9; the route now requires JSON (415). After sign-out, the previous page's DOM stayed hidden in the document; sign-out now does a full page load. The "too many attempts" text was duplicated; it lives once in `features/auth/schemas.ts`. The login password max length had a default Zod message.
+
+**Independent security review** (security-reviewer) added `redirect.security.test.ts`, `tests/integration/security/auth-sign-in.security.test.ts` and `tests/unit/server-actions-scope.security.test.ts` (`"use server"` only in `features/*/actions.ts`, no `requireAdmin` under `"use cache"`). Findings:
+- **High:** the same open redirect (fixed, above).
+- **Medium:** a disabled admin with the right password got `FAILED_TO_CREATE_SESSION` instead of `INVALID_EMAIL_OR_PASSWORD`, confirming the password. The session hook now throws the same error as a wrong password.
+- **Low:** `auth_sign_in_attempts` grew without bound (fixed: rows from finished windows are deleted). Nonce CSP not added (deferred to M11, D-29). Lockout of a known admin for 15 min (accepted, D-25). The static authz test could be evaded by `"use server"` elsewhere (closed by the new scope test).
+- **Info:** ARCH §9's "JSON only" claim was false (now true, route enforces it). The sign-in JSON includes Better Auth's token, which is useless without the cookie signature; don't add the `bearer` plugin. The dev DB password is not rejected in production (D-27).
+
+Two reviewer expectations were changed because of deliberate fixes, without weakening what they protect: the cross-site form-post tests accept 403 **or 415** (still no cookie and no session), and QA's sign-out test no longer expects a server redirect (it still checks that only that session row is deleted and the cookie stops working).
+
+**Requirements and code check:** each M1 task, acceptance criterion and required test maps to code and a passing test (traceability confirmed independently by QA). Nothing contradicts `HARU_Admin_System_Plan.md`: "secure admin login" and "server-side authorization" are covered, and the oven rate default is the plan's Rs. 150/hour. No TODO/FIXME, `@ts-ignore`, `eslint-disable`, `.only` or `it.fails` in `src`, `scripts`, `prisma` or `tests`; every `test.skip` is viewport-conditional or marks a test that writes shared state and runs at one width. No fake data in production paths: the only default is the plan's oven rate (D-28). The section pages are still the "Not built yet … arrives in Mx" placeholders for later milestones.
+
+**Verification (final runs, after the last code change)**
+- `pnpm verify` exit 0: format, lint, typecheck, **317 unit** (27 files), **129 integration** (11 files), build. It passes with no auth keys in `.env`, so a clean clone builds.
+- `pnpm test:e2e` exit 0: **226 passed, 91 skipped** (viewport-specific or single-viewport), **0 failed**, including the QA tests that failed before the fixes.
+- `pnpm audit --prod`: no known vulnerabilities. `pnpm audit`: the dev-only `braces` advisory only (item 1).
+- Secrets: only `.env.example` (empty secret) is tracked; `.env` and `tests/e2e/.auth/` are ignored; the test secret is generated at runtime. No `*Unsafe` raw SQL; one tagged `$queryRaw` and one tagged `$executeRaw` (limiter); no logging of request data.
+- Not run: `pnpm dev` against the owner's `.env`, which has no `BETTER_AUTH_SECRET`/`BETTER_AUTH_URL` yet and must not be edited by Claude. **Next action (owner):** add both keys to `.env` (`openssl rand -base64 32`), then `pnpm db:seed` and `pnpm admin:create`, then `pnpm health http://localhost:3000`.
+
+**Remaining issues added by this pass**
+10. Admins can only be disabled in the database (`users.disabled_at`); a CLI flag or settings UI is not in v1 scope.
+11. With a stale or expired cookie, `requireAdmin()` redirects to plain `/login` and the deep link is lost (the proxy only keeps it when there is no cookie).
+12. Session cookies can't be refreshed from Server Components, so a session lasts at most 7 days from sign-in (safe; ARCH §9 updated).
+13. pnpm auto-installed Better Auth's optional peers (`mysql2`, `pg`, `kysely`), which the app doesn't use. Consider `autoInstallPeers: false` in M11.
+14. Nonce-based CSP (D-29) and the per-account lockout trade-off (D-25) are revisited in M11. Item 9's notes are done, except rejecting the dev DB password in production (D-27).
 

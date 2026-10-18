@@ -10,7 +10,7 @@ Private admin web app for HARU Cookies, a home cookie business in Sri Lanka. It 
 
 If the documents disagree, the plan wins. Flag the conflict instead of guessing.
 
-**Current milestone:** M0 (scaffold, tooling, brand foundation), plus the responsive shell pulled forward from M1. The owner approved the docs on 2026-10-18. See `docs/IMPLEMENTATION_PLAN.md` for status. Next: M1 (authentication and authorization).
+**Current milestone:** M1 (authentication, authorization and app shell) is done and verified (2026-10-18). M0 is done. See `docs/IMPLEMENTATION_PLAN.md` for status. Next: M2 (domain kernel).
 
 ## Stack
 
@@ -20,14 +20,14 @@ Next.js (App Router) · TypeScript `strict` · PostgreSQL · Prisma · Better Au
 
 ## Commands
 
-First run: `cp .env.example .env && pnpm install && pnpm db:up && pnpm db:migrate`. Keep this list accurate.
+First run: `cp .env.example .env`, set `BETTER_AUTH_SECRET` in `.env` (`openssl rand -base64 32`), then `pnpm install && pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm admin:create`. Keep this list accurate.
 
 ```
 pnpm dev               # start dev server
 pnpm db:up             # start local Postgres (docker compose; creates haru + haru_test)
 pnpm db:migrate        # prisma migrate dev
 pnpm db:seed           # seed sample data (dev only)
-pnpm admin:create      # create/reset an admin user (interactive). Added in M1, not yet present
+pnpm admin:create      # create an admin (interactive, password not echoed); add --reset to reset one
 pnpm health            # env + DB + pending-migration check; `pnpm health http://localhost:3000` also checks a running app
 pnpm icons             # regenerate favicon/app icons from public/brand/logo.png
 pnpm format            # prettier --write (format:check is part of verify)
@@ -35,7 +35,7 @@ pnpm lint              # eslint
 pnpm typecheck         # next typegen + tsc --noEmit
 pnpm test              # vitest unit tests (pure logic)
 pnpm test:integration  # vitest against the haru_test Postgres database
-pnpm test:e2e          # playwright (4 viewports + axe + overflow checks)
+pnpm test:e2e          # playwright (4 viewports + axe + overflow checks), against haru_test
 pnpm verify            # format:check + lint + typecheck + test + test:integration + build. Run before saying a milestone is done
 ```
 
@@ -64,7 +64,7 @@ Exact formulas are in `docs/ARCHITECTURE.md §4`. Summary:
 - Feature modules live in `src/features/<feature>/`. Layers:
   - `*.calc.ts`: **pure** domain functions. No I/O, no Prisma, no React, no `Date.now()`. Unit tested with golden examples.
   - `schemas.ts`: Zod schemas shared by client forms and the server.
-  - `queries.ts` (reads) and `service.ts` (writes and transactions): `import "server-only"`. The only places that touch Prisma (plus `lib/db.ts`, `prisma/`, `scripts/`, `tests/`).
+  - `queries.ts` (reads) and `service.ts` (writes and transactions): `import "server-only"`. The only places that touch Prisma (plus `lib/db.ts`, `lib/auth/auth.ts`, `prisma/`, `scripts/`, `tests/`).
   - `actions.ts`: Server Actions. **Always** `requireAdmin()` → Zod `safeParse` → call the service → return `ActionResult`. No business logic.
   - `components/`: UI only. No Prisma and no cost maths beyond formatting. Live previews may call the feature's `*.calc.ts`, but the server always recomputes.
 - Cross-feature use goes through the other feature's `service.ts`/`queries.ts`/`*.calc.ts` exports only (ARCH §3.3), never its components or internals.
@@ -74,7 +74,7 @@ Exact formulas are in `docs/ARCHITECTURE.md §4`. Summary:
 
 ## Security rules
 
-- Authorization is checked **on the server in every action, route handler and data-loading page**. `proxy.ts` redirects are a convenience, not security.
+- Authorization is checked **on the server in every action, route handler and data-loading page** with `requireAdmin()` (`lib/auth/guard.ts`). `proxy.ts` redirects are a convenience, not security. The only public route is `POST /api/auth/sign-in/email`. Never call `requireAdmin()` inside `"use cache"`.
 - Validate every input on the server with Zod, even if the client already validated it. Recompute all costs and totals server-side and never trust totals from the client.
 - Use Prisma's query API. Tagged-template `$queryRaw` only where needed (row locks, reports). **Never** `$queryRawUnsafe`/`$executeRawUnsafe`.
 - Public sign-up is disabled. Admins are created with `pnpm admin:create`.

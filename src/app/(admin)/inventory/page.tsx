@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { SectionPlaceholder } from "@/components/layout/SectionPlaceholder";
+import { requireAdmin } from "@/lib/auth/guard";
 
 export const metadata: Metadata = { title: "Inventory" };
 
-export default function InventoryPage() {
+export default async function InventoryPage() {
+  await requireAdmin();
   return (
     <SectionPlaceholder
       title="Inventory"

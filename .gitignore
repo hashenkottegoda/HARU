@@ -29,3 +29,6 @@ src/generated/
 
 # certificates
 *.pem
+
+# playwright signed-in state (holds a session cookie)
+tests/e2e/.auth/
