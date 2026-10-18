@@ -85,10 +85,11 @@ async function seedPlanExample(name: string) {
   }
 }
 
-async function movementCount() {
+/** Movements of this test's own ingredients (other specs write movements in parallel). */
+async function movementCount(ingredientIds: string[]) {
   const prisma = createTestPrisma();
   try {
-    return await prisma.stockMovement.count();
+    return await prisma.stockMovement.count({ where: { ingredientId: { in: ingredientIds } } });
   } finally {
     await prisma.$disconnect();
   }
@@ -108,7 +109,7 @@ test("G-01, G-02 and G-03 in the calculator, without touching stock", async ({
 }, testInfo) => {
   const name = `Plan Example ${randomUUID().slice(0, 6)}`;
   const { recipeId, flour, eggs } = await seedPlanExample(name);
-  const movementsBefore = await movementCount();
+  const movementsBefore = await movementCount([flour.id, eggs.id]);
 
   await gotoReady(page, "/calculator");
   const type = page.getByRole("combobox", { name: "Cookie type" });
@@ -174,7 +175,7 @@ test("G-01, G-02 and G-03 in the calculator, without touching stock", async ({
     page.getByText("Enter the number of cookies and the weight per cookie"),
   ).toBeVisible();
 
-  expect(await movementCount()).toBe(movementsBefore);
+  expect(await movementCount([flour.id, eggs.id])).toBe(movementsBefore);
 });
 
 test("save → view as saved → recalculate → saved list → archive", async ({ page }, testInfo) => {

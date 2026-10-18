@@ -10,7 +10,7 @@ Private admin web app for HARU Cookies, a home cookie business in Sri Lanka. It 
 
 If the documents disagree, the plan wins. Flag the conflict instead of guessing.
 
-**Current milestone:** M2 (domain kernel), M3 (ingredients and purchase options) and M4 (purchases, stock ledger) are done and verified (2026-10-18). M0 and M1 are done. See `docs/IMPLEMENTATION_PLAN.md` for status. M5 (cookie types and versioned recipes) is done and verified, with independent QA (2026-10-18). M6 (calculator) is done and verified, with independent QA and checkpoint C1 (full e2e) passed (2026-10-18). M7 (baking session drafts) is done and verified, with independent QA (2026-10-19). Next: M8 (then checkpoint C2: full e2e and a security review).
+**Current milestone:** M2 (domain kernel), M3 (ingredients and purchase options) and M4 (purchases, stock ledger) are done and verified (2026-10-18). M0 and M1 are done. See `docs/IMPLEMENTATION_PLAN.md` for status. M5 (cookie types and versioned recipes) is done and verified, with independent QA (2026-10-18). M6 (calculator) is done and verified, with independent QA and checkpoint C1 (full e2e) passed (2026-10-18). M7 (baking session drafts) and M8 (confirm and reverse) are done and verified, with independent QA, checkpoint C2 (full e2e) and the security review passed (2026-10-19). Next: M9 + M10 (dashboard and reports, one round).
 
 ## Stack
 
@@ -114,7 +114,7 @@ Coordination rules:
 
 - Before writing code, read the relevant ARCHITECTURE section and the current milestone.
 - Write or update tests in the same change as the code. Domain maths uses test-first golden examples (ARCH §8.2).
-- Testing rule (owner-approved): run the targeted tests for each change (its own e2e spec for UI changes); run `pnpm verify` and one independent QA pass before reporting a milestone as complete; run the full `pnpm test:e2e` only at checkpoints C1 (after M6), C2 (after M8) and C3 (M11), with one security review at C2. **Never claim something is implemented, tested or passing unless you ran it and saw the result.** Report failures verbatim.
+- Testing rule (owner-approved, revised 2026-10-19): a milestone is one delivery round. While building, run the targeted unit/integration tests and the new or changed e2e specs at 360 and 1280 only. At the end of a milestone run `pnpm verify` and one independent QA pass (QA verifies every acceptance criterion and reports each defect with one failing test); after QA fixes, re-run only the affected tests. QA is scaled to risk: full for M8, one combined pass for M9 + M10, and with C3 for M11. Full `pnpm test:e2e` (4 widths) only at checkpoints C1 (after M6), C2 (after M8) and C3 (M11), with one security review at C2. DB guards only where stock or money is written. Plan progress: one short entry per milestone. **Never claim something is implemented, tested or passing unless you ran it and saw the result.** Report failures verbatim.
 - Database changes always go through `prisma migrate dev --name <descriptive>`. Hand-written SQL (CHECKs, triggers) may be added to a new migration before it is first applied. Never edit an applied migration.
 - Keep `docs/` in sync when a decision changes. Record the decision and the reason in ARCH §10 (Decision log). Update "Current milestone" above when a milestone starts or ends.
 - Commit only when asked.

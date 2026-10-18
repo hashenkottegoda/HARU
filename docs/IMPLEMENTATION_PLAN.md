@@ -1,8 +1,8 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 and M6 done 2026-10-18 (QA'd, verified; checkpoint C1 passed; `69f6b67`…`c0a8af0`). M7 done 2026-10-19 (QA'd, verified; uncommitted). Next: M8.** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 and M6 done 2026-10-18 (QA'd, verified; checkpoint C1 passed; `69f6b67`…`c0a8af0`). M7 and M8 done 2026-10-19 (QA'd, verified; checkpoint C2 passed; uncommitted). Next: M9 + M10 (one round).** See "Progress log" at the end.
 
-> **Testing rule (owner-approved 2026-10-18):** each task runs only the targeted tests for its change (unit, integration, and its own e2e spec when it changes UI). Each milestone ends with `pnpm verify` and one independent QA pass on the milestone's diff. The full e2e suite (`pnpm test:e2e`, 4 widths) runs only at checkpoints: C1 after M6 (passed 2026-10-18), C2 after M8, C3 at M11. One security review at C2.
+> **Testing rule (owner-approved 2026-10-18, revised 2026-10-19):** each milestone is one delivery round with targeted tests (unit, integration, new/changed e2e specs at 360 and 1280). Each milestone ends with `pnpm verify` and one independent QA pass (full for M8, one combined pass for M9 + M10, with C3 for M11); after QA fixes only the affected tests re-run. The full e2e suite (`pnpm test:e2e`, 4 widths) runs only at checkpoints: C1 after M6 (passed 2026-10-18), C2 after M8 (+ the one security review; passed 2026-10-19), C3 at M11. Progress: one short entry per milestone.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
 >
 > References: business rules → `HARU_Admin_System_Plan.md` (the plan), design → `docs/ARCHITECTURE.md` (ARCH).
@@ -261,6 +261,8 @@ Required tests
 
 ## M8: Confirm and reverse baking sessions
 
+> **Done 2026-10-19 (QA'd, verified; checkpoint C2 passed; uncommitted).** Migration `baking_confirmation` (`confirmed_xact`, guards narrowed to the confirming transaction, D-46); `confirmSession`, `reverseSession`, `duplicateSession` + actions; confirm panel (deductions, today's WAC, shortages), confirmed view (actual vs estimated per item, stock used with ledger links), reverse with a required reason, duplicate. Tests: `confirm.test.ts` (13), schema guards updated, e2e journey at 360 and 1280. `pnpm verify` passed (967 unit, 528 integration, build). QA (`baking.qa8.test.ts` 10, `schemas.qa8.test.ts`, `qa8-baking.spec.ts`) confirmed every criterion; QA8-1 (ingredient cost = ledger values, owner decision) and QA8-2 (flaky global movement count in e2e) resolved. C2: full e2e 382 passed, 5 failed: a global movement count in `calculator.spec.ts` (same flake, scoped) and 3 late page waits at 1920 that passed when re-run (also the whole 1920 project: 87 passed). Security review: no critical/high/medium; fixed NUL refused in every free-text field (`hasNoNul`, `lib/names.ts`), `lockVersion` ≤ 2³¹−1, and `TOO_LARGE` at confirm (`input-hardening.security.test.ts`, 24). After fixes: unit 970, integration 562, lint, typecheck, build.
+
 **Goal:** transactional, exactly-once stock deduction and auditable correction.
 
 Tasks
@@ -270,7 +272,7 @@ Tasks
 - `reverseSession` with a required reason (destructive styling, text + icon). "Duplicate as new draft" for corrections.
 
 Acceptance criteria
-- Confirmation deducts exactly the computed quantities (eggs whole, D-01) in one transaction, and persists costs matching the M2 calc.
+- Confirmation deducts exactly the computed quantities (eggs whole, D-01) in one transaction, and persists costs matching the M2 calc, with ingredient costs taken from the ledger values of the deductions (D-46).
 - Two parallel confirmations → one success, one `ALREADY_CONFIRMED`, one set of movements.
 - Insufficient stock → no writes, session remains a draft, all shortages reported.
 - Reversal restores stock via linked REVERSAL movements. A second reversal is rejected. A confirmed session can't be edited or deleted by any action.
