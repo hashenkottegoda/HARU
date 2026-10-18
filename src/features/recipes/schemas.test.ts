@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createCookieTypeSchema, saveRecipeVersionSchema } from "./schemas";
+import {
+  archiveCookieTypeSchema,
+  archiveRecipeVersionSchema,
+  createCookieTypeSchema,
+  saveRecipeVersionSchema,
+  updateCookieTypeSchema,
+} from "./schemas";
 
 const KEY = "0195f0a0-0000-7000-8000-000000000001";
 const FLOUR = "0195f0a0-0000-7000-8000-000000000002";
@@ -118,5 +124,37 @@ describe("saveRecipeVersionSchema", () => {
     const result = saveRecipeVersionSchema.safeParse({ ...valid, recipeId: RECIPE });
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((i) => i.path.join("."))).toEqual(["baseVersionId"]);
+  });
+});
+
+describe("updateCookieTypeSchema", () => {
+  it("normalises the name and empties a blank description", () => {
+    expect(
+      updateCookieTypeSchema.parse({ recipeId: RECIPE, name: " Oat  Raisin ", description: "  " }),
+    ).toEqual({ recipeId: RECIPE, name: "Oat Raisin", description: null });
+  });
+
+  it("rejects a blank name and a bad id", () => {
+    const result = updateCookieTypeSchema.safeParse({ recipeId: "nope", name: " " });
+    expect(result.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["recipeId", "Unknown cookie type"],
+      ["name", "Enter a name"],
+    ]);
+  });
+});
+
+describe("archive schemas", () => {
+  it("need an id and a boolean", () => {
+    expect(archiveCookieTypeSchema.parse({ recipeId: RECIPE, archived: true })).toEqual({
+      recipeId: RECIPE,
+      archived: true,
+    });
+    expect(
+      archiveRecipeVersionSchema.safeParse({ versionId: VERSION, archived: "yes" }).success,
+    ).toBe(false);
+    expect(
+      archiveRecipeVersionSchema.safeParse({ versionId: "nope", archived: false }).error?.issues[0]
+        ?.message,
+    ).toBe("Unknown recipe version");
   });
 });

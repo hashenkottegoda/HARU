@@ -7,7 +7,12 @@ import { DomainError, catchDomainError } from "@/lib/domain-error";
 import { isInputUnitFor } from "@/lib/units";
 import { lockIngredientsForRecipe } from "@/features/inventory/service";
 import { estimatedDough, type DoughLine } from "./recipe.calc";
-import type { CreateCookieTypeInput, RecipeVersionInput, SaveRecipeVersionInput } from "./schemas";
+import type {
+  CreateCookieTypeInput,
+  RecipeVersionInput,
+  SaveRecipeVersionInput,
+  UpdateCookieTypeInput,
+} from "./schemas";
 
 // Writes cookie types and recipe versions (ARCH §4.7). Every recipe save creates a new,
 // immutable version; the database rejects edits to saved ones (D-37). A save locks the cookie
@@ -155,6 +160,71 @@ export async function saveRecipeVersion(
       throw error;
     }
   });
+}
+
+/** Renames or re-describes a cookie type. Not versioned: every version shows the new name. */
+export async function updateCookieType(
+  input: UpdateCookieTypeInput,
+): Promise<ActionResult<{ recipeId: string }>> {
+  try {
+    const { count } = await db.recipe.updateMany({
+      where: { id: input.recipeId },
+      data: {
+        name: input.name,
+        nameKey: input.name.toLowerCase(),
+        description: input.description,
+      },
+    });
+    return count === 0 ? notFound().toResult() : ok({ recipeId: input.recipeId });
+  } catch (error) {
+    if (isUniqueViolation(error)) return duplicateName();
+    throw error;
+  }
+}
+
+/** Archives (hides) or restores a cookie type. Cookie types are never deleted (ARCH §5.2). */
+export async function setCookieTypeArchived(
+  recipeId: string,
+  archived: boolean,
+): Promise<ActionResult<{ recipeId: string }>> {
+  const { count } = await db.recipe.updateMany({
+    where: { id: recipeId },
+    data: { archivedAt: archived ? new Date() : null },
+  });
+  return count === 0 ? notFound().toResult() : ok({ recipeId });
+}
+
+/**
+ * Archives (hides from pickers) or restores a recipe version. The current version can't be
+ * archived. Locks the cookie-type row like a save, so a save can't make it current meanwhile.
+ */
+export async function setRecipeVersionArchived(
+  versionId: string,
+  archived: boolean,
+): Promise<ActionResult<{ recipeId: string; versionId: string }>> {
+  return catchDomainError(() =>
+    db.$transaction(async (tx) => {
+      const version = await tx.recipeVersion.findUnique({
+        where: { id: versionId },
+        select: { recipeId: true },
+      });
+      if (!version) throw new DomainError("NOT_FOUND", "This recipe version no longer exists.");
+      const [recipe] = await tx.$queryRaw<{ current_version_id: string | null }[]>`
+        SELECT current_version_id FROM recipes WHERE id = ${version.recipeId} FOR UPDATE`;
+      if (archived && recipe?.current_version_id === versionId) {
+        throw new DomainError(
+          "CURRENT_VERSION",
+          "The current version can't be archived. Save a newer version first.",
+        );
+      }
+      // Only a change of state writes, so a repeat keeps the first archive time.
+      await tx.recipeVersion.updateMany({
+        where: { id: versionId, archivedAt: archived ? null : { not: null } },
+        data: { archivedAt: archived ? new Date() : null },
+      });
+      return ok({ recipeId: version.recipeId, versionId });
+    }, TX_OPTIONS),
+  );
 }
 
 /**

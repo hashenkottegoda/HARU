@@ -181,3 +181,18 @@ export const saveRecipeVersionSchema = z
   }));
 export type SaveRecipeVersionFormInput = z.input<typeof saveRecipeVersionSchema>;
 export type SaveRecipeVersionInput = z.output<typeof saveRecipeVersionSchema>;
+
+/** Renames or re-describes a cookie type. Not versioned (ARCH §4.7). */
+export const updateCookieTypeSchema = z.object({ recipeId: recipeIdSchema, ...cookieTypeFields });
+export type UpdateCookieTypeInput = z.output<typeof updateCookieTypeSchema>;
+
+export const archiveCookieTypeSchema = z.object({
+  recipeId: recipeIdSchema,
+  archived: z.boolean(),
+});
+
+/** Hides a version from pickers, or restores it. The current version can't be archived. */
+export const archiveRecipeVersionSchema = z.object({
+  versionId: z.uuid({ error: "Unknown recipe version" }),
+  archived: z.boolean(),
+});
