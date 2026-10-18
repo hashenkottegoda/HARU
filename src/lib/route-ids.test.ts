@@ -13,6 +13,11 @@ describe("hasMalformedId", () => {
     `/inventory/nope/options/${ID}/edit`,
     "/inventory/purchases/nope/reverse",
     "/inventory/%E0%A4%A/edit",
+    "/recipes/nope",
+    "/recipes/nope/edit",
+    "/recipes/nope/versions/new",
+    `/recipes/${ID}/versions/nope`,
+    `/recipes/nope/versions/${ID}`,
   ])("flags %s", (path) => {
     expect(hasMalformedId(path)).toBe(true);
   });
@@ -28,6 +33,12 @@ describe("hasMalformedId", () => {
     `/inventory/${ID}/stock`,
     `/inventory/${ID}/options/${ID}/edit`,
     `/inventory/purchases/${ID}/reverse`,
+    "/recipes",
+    "/recipes/new",
+    `/recipes/${ID}`,
+    `/recipes/${ID}/edit`,
+    `/recipes/${ID}/versions/new`,
+    `/recipes/${ID}/versions/${ID}`,
     // Not an id route at all: Next's own routing answers 404.
     "/inventory/x/unknown",
     "/settings/x/y",

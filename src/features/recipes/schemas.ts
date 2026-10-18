@@ -196,3 +196,12 @@ export const archiveRecipeVersionSchema = z.object({
   versionId: z.uuid({ error: "Unknown recipe version" }),
   archived: z.boolean(),
 });
+
+/** List filters from the URL (?archived=1). Bad values fall back to defaults. */
+export const cookieTypeFiltersSchema = z.object({
+  archived: z
+    .enum(["1"])
+    .optional()
+    .catch(undefined)
+    .transform((value) => value === "1"),
+});
