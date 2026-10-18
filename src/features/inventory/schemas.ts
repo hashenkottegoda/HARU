@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Decimal, SCALE, parseDecimal, toDbString, type ParseDecimalOptions } from "@/lib/decimal";
 import { businessDay, isIsoDay } from "@/lib/dates";
-import { normalizeName } from "@/lib/names";
+import { hasNoNul, normalizeName } from "@/lib/names";
 import { BASE_UNITS, MAX_BASE_QTY, baseQtyFromInput, type InputUnit } from "@/lib/units";
 
 // Shared by the inventory forms and the server (ARCH §3.2). Decimal fields arrive as strings
@@ -58,6 +58,7 @@ const optionalText = (max: number, label: string) =>
     .string()
     .trim()
     .max(max, `${label} can be at most ${max} characters`)
+    .refine(hasNoNul, `${label} can't contain a NUL character`)
     .optional()
     .transform((value) => (value ? value : null));
 
@@ -101,7 +102,8 @@ export const ingredientSchema = z
         z
           .string()
           .min(1, "Enter a name")
-          .max(NAME_MAX, `Name can be at most ${NAME_MAX} characters`),
+          .max(NAME_MAX, `Name can be at most ${NAME_MAX} characters`)
+          .refine(hasNoNul, "Name can't contain a NUL character"),
       ),
     category: z.enum(CATEGORIES, { error: "Choose a category" }),
     baseUnit: baseUnitField,
@@ -169,7 +171,7 @@ export const archiveIngredientSchema = z.object({
 
 /** List filters from the URL (?q=&category=&archived=1). Bad values fall back to defaults. */
 export const ingredientFiltersSchema = z.object({
-  q: z.string().trim().max(NAME_MAX).optional().catch(undefined),
+  q: z.string().trim().max(NAME_MAX).refine(hasNoNul).optional().catch(undefined),
   category: z.enum(CATEGORIES).optional().catch(undefined),
   archived: z
     .enum(["1"])
@@ -229,6 +231,7 @@ const optionFields = {
     .string()
     .trim()
     .max(60, "Label can be at most 60 characters")
+    .refine(hasNoNul, "Label can't contain a NUL character")
     .optional()
     .transform((value) => value ?? ""),
   packSize: z.string({ error: "Enter a pack size" }).trim(),
@@ -305,7 +308,12 @@ export const recordPurchaseSchema = z
     purchaseOptionId: z.union([z.uuid(), z.literal("new")], { error: "Choose a pack size" }),
     newPackSize: z.string().trim().optional(),
     newPackUnit: inputUnitField.optional(),
-    newPackLabel: z.string().trim().max(60, "Label can be at most 60 characters").optional(),
+    newPackLabel: z
+      .string()
+      .trim()
+      .max(60, "Label can be at most 60 characters")
+      .refine(hasNoNul, "Label can't contain a NUL character")
+      .optional(),
     saveAsOption: z.boolean().optional(),
     packs: z
       .string({ error: "Enter the number of packs" })
@@ -363,7 +371,8 @@ export const reversePurchaseSchema = z.object({
     .string({ error: "Enter a reason" })
     .trim()
     .min(1, "Enter a reason")
-    .max(200, "Reason can be at most 200 characters"),
+    .max(200, "Reason can be at most 200 characters")
+    .refine(hasNoNul, "The reason can't contain a NUL character"),
 });
 export type ReversePurchaseInput = z.output<typeof reversePurchaseSchema>;
 
@@ -394,7 +403,12 @@ export const stockChangeSchema = z
      * (or the latest price) on the server.
      */
     costPer: z.string().trim().optional(),
-    reason: z.string().trim().max(200, "Reason can be at most 200 characters").optional(),
+    reason: z
+      .string()
+      .trim()
+      .max(200, "Reason can be at most 200 characters")
+      .refine(hasNoNul, "The reason can't contain a NUL character")
+      .optional(),
   })
   .superRefine((value, ctx) => {
     checkQty(ctx, "qty", value.qty, value.unit);

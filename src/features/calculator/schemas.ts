@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SCALE, parseDecimal, toDbString } from "@/lib/decimal";
+import { hasNoNul } from "@/lib/names";
 
 // Shared by the calculator form and the server (ARCH §3.2). Nothing here goes through a JS float.
 
@@ -83,6 +84,7 @@ export const saveCalculationSchema = calculatorInputSchema.extend({
     .string()
     .trim()
     .max(100, "Name can be at most 100 characters")
+    .refine(hasNoNul, "Name can't contain a NUL character")
     .optional()
     .transform((value) => (value ? value.replace(/\s+/g, " ") : null)),
 });

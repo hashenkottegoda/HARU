@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SCALE, parseDecimal, toDbString } from "@/lib/decimal";
-import { normalizeName } from "@/lib/names";
+import { hasNoNul, normalizeName } from "@/lib/names";
 import { MAX_BASE_QTY, baseQtyFromInput, type InputUnit } from "@/lib/units";
 
 // Shared by the recipe forms and the server (ARCH §3.2). Quantities arrive as strings in the
@@ -18,6 +18,7 @@ const optionalText = (max: number, label: string) =>
     .string()
     .trim()
     .max(max, `${label} can be at most ${max} characters`)
+    .refine(hasNoNul, `${label} can't contain a NUL character`)
     .optional()
     .transform((value) => (value ? value : null));
 
@@ -50,7 +51,11 @@ const cookieTypeFields = {
     .string({ error: "Enter a name" })
     .transform(normalizeName)
     .pipe(
-      z.string().min(1, "Enter a name").max(NAME_MAX, `Name can be at most ${NAME_MAX} characters`),
+      z
+        .string()
+        .min(1, "Enter a name")
+        .max(NAME_MAX, `Name can be at most ${NAME_MAX} characters`)
+        .refine(hasNoNul, "Name can't contain a NUL character"),
     ),
   description: optionalText(1000, "Description"),
 };
