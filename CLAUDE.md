@@ -10,7 +10,7 @@ Private admin web app for HARU Cookies, a home cookie business in Sri Lanka. It 
 
 If the documents disagree, the plan wins. Flag the conflict instead of guessing.
 
-**Current milestone:** M2 (domain kernel), M3 (ingredients and purchase options) and M4 (purchases, stock ledger) are done and verified (2026-10-18). M0 and M1 are done. See `docs/IMPLEMENTATION_PLAN.md` for status. M5 (cookie types and versioned recipes) is done and verified, with independent QA (2026-10-18). M6 (calculator) is done and verified, with independent QA and checkpoint C1 (full e2e) passed (2026-10-18). Next: M7.
+**Current milestone:** M2 (domain kernel), M3 (ingredients and purchase options) and M4 (purchases, stock ledger) are done and verified (2026-10-18). M0 and M1 are done. See `docs/IMPLEMENTATION_PLAN.md` for status. M5 (cookie types and versioned recipes) is done and verified, with independent QA (2026-10-18). M6 (calculator) is done and verified, with independent QA and checkpoint C1 (full e2e) passed (2026-10-18). M7 (baking session drafts) is done and verified, with independent QA (2026-10-19). Next: M8 (then checkpoint C2: full e2e and a security review).
 
 ## Stack
 
