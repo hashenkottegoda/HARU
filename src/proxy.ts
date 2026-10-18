@@ -1,14 +1,21 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 import { loginPath } from "@/features/auth/redirect";
+import { hasMalformedId } from "@/lib/route-ids";
 
 // Convenience only (ARCHITECTURE §9): sends signed-out visitors to /login and keeps the deep
 // link. It checks that a session cookie exists, not that it is valid. Every page, action and
 // route handler still calls requireAdmin() on the server.
 export function proxy(request: NextRequest) {
-  if (getSessionCookie(request)) return NextResponse.next();
-
   const { pathname, search } = request.nextUrl;
+  if (getSessionCookie(request)) {
+    // A real 404 status for ids that can't exist; streamed pages can only send a soft 404.
+    if (hasMalformedId(pathname)) {
+      return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+    }
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ message: "Sign in required." }, { status: 401 });
   }

@@ -33,6 +33,20 @@ describe("proxy (UX redirect only; pages and actions still call requireAdmin)", 
     },
   );
 
+  it("answers a real 404 for a signed-in request with a malformed id (M3)", () => {
+    const response = proxy(request("/inventory/does-not-exist", "better-auth.session_token=abc"));
+    expect(response.status).toBe(404);
+    expect(response.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/_not-found");
+    const valid = proxy(
+      request("/inventory/01a14f16-fa63-754b-a04a-f9a039c5bf2a", "better-auth.session_token=abc"),
+    );
+    expect(valid.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("still sends a signed-out visitor with a malformed id to /login", () => {
+    expect(proxy(request("/inventory/does-not-exist")).status).toBe(307);
+  });
+
   it("excludes the login page, the auth endpoint and public assets from the matcher", () => {
     const [source = ""] = config.matcher;
     const matcher = new RegExp(`^${source}$`);
