@@ -463,44 +463,46 @@ enum BakingStatus {
 
 /// A baking session. Only drafts can change, and nothing is deleted (triggers).
 model BakingSession {
-  id                   String         @id @default(uuid(7))
+  id                   String               @id @default(uuid(7))
   /// The baking day in Asia/Colombo (D-14).
-  bakedOn              DateTime       @map("baked_on") @db.Date
-  status               BakingStatus   @default(DRAFT)
-  ovenMinutes          Int            @map("oven_minutes")
+  bakedOn              DateTime             @map("baked_on") @db.Date
+  status               BakingStatus         @default(DRAFT)
+  ovenMinutes          Int                  @map("oven_minutes")
   /// Copied from settings when the session is created; later rate changes don't touch it.
-  ovenRateSnapshot     Decimal        @map("oven_rate_snapshot") @db.Decimal(14, 4)
-  ovenTemperatureC     Int?           @map("oven_temperature_c")
-  preheatMinutes       Int?           @map("preheat_minutes")
+  ovenRateSnapshot     Decimal              @map("oven_rate_snapshot") @db.Decimal(14, 4)
+  ovenTemperatureC     Int?                 @map("oven_temperature_c")
+  preheatMinutes       Int?                 @map("preheat_minutes")
   notes                String?
   /// Set at confirmation (M8).
-  ovenCost             Decimal?       @map("oven_cost") @db.Decimal(14, 4)
-  ingredientCost       Decimal?       @map("ingredient_cost") @db.Decimal(14, 4)
-  totalCost            Decimal?       @map("total_cost") @db.Decimal(14, 4)
-  totalCookies         Int?           @map("total_cookies")
-  costPerCookie        Decimal?       @map("cost_per_cookie") @db.Decimal(14, 4)
-  confirmedAt          DateTime?      @map("confirmed_at") @db.Timestamptz(3)
-  confirmedById        String?        @map("confirmed_by_id")
-  confirmedBy          User?          @relation("SessionConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict)
-  cancelledAt          DateTime?      @map("cancelled_at") @db.Timestamptz(3)
-  cancelledById        String?        @map("cancelled_by_id")
-  cancelledBy          User?          @relation("SessionCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
-  reversedAt           DateTime?      @map("reversed_at") @db.Timestamptz(3)
-  reversedById         String?        @map("reversed_by_id")
-  reversedBy           User?          @relation("SessionReversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
-  reversalReason       String?        @map("reversal_reason")
+  ovenCost             Decimal?             @map("oven_cost") @db.Decimal(14, 4)
+  ingredientCost       Decimal?             @map("ingredient_cost") @db.Decimal(14, 4)
+  totalCost            Decimal?             @map("total_cost") @db.Decimal(14, 4)
+  totalCookies         Int?                 @map("total_cookies")
+  costPerCookie        Decimal?             @map("cost_per_cookie") @db.Decimal(14, 4)
+  confirmedAt          DateTime?            @map("confirmed_at") @db.Timestamptz(3)
+  confirmedById        String?              @map("confirmed_by_id")
+  confirmedBy          User?                @relation("SessionConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict)
+  /// The confirming transaction: only it may add consumption and ACTUAL snapshots (D-46).
+  confirmedXact        Unsupported("xid8")? @map("confirmed_xact")
+  cancelledAt          DateTime?            @map("cancelled_at") @db.Timestamptz(3)
+  cancelledById        String?              @map("cancelled_by_id")
+  cancelledBy          User?                @relation("SessionCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  reversedAt           DateTime?            @map("reversed_at") @db.Timestamptz(3)
+  reversedById         String?              @map("reversed_by_id")
+  reversedBy           User?                @relation("SessionReversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
+  reversalReason       String?              @map("reversal_reason")
   /// The draft that re-records a reversed session ("Duplicate as new draft", §6.3).
-  correctedBySessionId String?        @unique @map("corrected_by_session_id")
-  correctedBySession   BakingSession? @relation("SessionCorrection", fields: [correctedBySessionId], references: [id], onDelete: Restrict)
-  corrects             BakingSession? @relation("SessionCorrection")
+  correctedBySessionId String?              @unique @map("corrected_by_session_id")
+  correctedBySession   BakingSession?       @relation("SessionCorrection", fields: [correctedBySessionId], references: [id], onDelete: Restrict)
+  corrects             BakingSession?       @relation("SessionCorrection")
   /// Optimistic concurrency for draft edits: each save must send the version it was opened on.
-  lockVersion          Int            @default(0) @map("lock_version")
+  lockVersion          Int                  @default(0) @map("lock_version")
   /// Sent by the create form; a second submit with the same key returns this session (§6.4).
-  idempotencyKey       String         @unique @map("idempotency_key")
-  createdById          String         @map("created_by_id")
-  createdBy            User           @relation("SessionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  idempotencyKey       String               @unique @map("idempotency_key")
+  createdById          String               @map("created_by_id")
+  createdBy            User                 @relation("SessionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   items         BakingSessionItem[]
   costSnapshots CostSnapshot[]

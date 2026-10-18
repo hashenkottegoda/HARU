@@ -1,4 +1,4 @@
-// M7 task T7.1: the database guards for baking sessions, their items, consumption and cost
+// M7 task T7.1 (narrowed in M8, D-46): the database guards for baking sessions, their items, consumption and cost
 // snapshots (ARCH §4.9, §5.2, §5.4, §6.2, §6.3, D-44). Rows are written straight through Prisma,
 // or raw SQL where a trigger's message matters (Prisma reports trigger errors without it), so
 // each constraint is tested on its own, without the service that later sits in front of it.
@@ -90,10 +90,14 @@ async function draft(overrides: Partial<Prisma.BakingSessionUncheckedCreateInput
   return { id: session.id, itemId: item.id };
 }
 
-function confirm(id: string) {
-  return prisma.$executeRaw`UPDATE baking_sessions SET status = 'CONFIRMED', confirmed_at = now(),
-    confirmed_by_id = ${admin.id}, oven_cost = 225, ingredient_cost = 1000, total_cost = 1225,
-    total_cookies = 24, cost_per_cookie = 51.0417 WHERE id = ${id}`;
+type Raw = Pick<typeof prisma, "$executeRaw">;
+
+/** Confirms as baking/service.confirmSession does: the transaction records itself (D-46). */
+function confirm(id: string, client: Raw = prisma) {
+  return client.$executeRaw`UPDATE baking_sessions SET status = 'CONFIRMED', confirmed_at = now(),
+    confirmed_by_id = ${admin.id}, confirmed_xact = pg_current_xact_id(), oven_cost = 225,
+    ingredient_cost = 1000, total_cost = 1225, total_cookies = 24, cost_per_cookie = 51.0417
+    WHERE id = ${id}`;
 }
 
 function reverse(id: string) {
@@ -158,8 +162,20 @@ describe("baking_sessions", () => {
     ).rejects.toThrow(/baking_sessions_status_check/);
     await expect(
       prisma.$executeRaw`UPDATE baking_sessions SET status = 'CONFIRMED', confirmed_at = now(),
-        confirmed_by_id = ${admin.id} WHERE id = ${id}`,
+        confirmed_by_id = ${admin.id}, confirmed_xact = pg_current_xact_id() WHERE id = ${id}`,
     ).rejects.toThrow(/baking_sessions_status_check/);
+    // A confirmation records the transaction that made it (D-46), and only that one can.
+    await expect(
+      prisma.$executeRaw`UPDATE baking_sessions SET status = 'CONFIRMED', confirmed_at = now(),
+        confirmed_by_id = ${admin.id}, oven_cost = 225, ingredient_cost = 1000, total_cost = 1225,
+        total_cookies = 24, cost_per_cookie = 51.0417 WHERE id = ${id}`,
+    ).rejects.toThrow(/baking_sessions_confirmed_xact_check/);
+    await expect(
+      prisma.$executeRaw`UPDATE baking_sessions SET status = 'CONFIRMED', confirmed_at = now(),
+        confirmed_by_id = ${admin.id}, confirmed_xact = '1'::xid8, oven_cost = 225,
+        ingredient_cost = 1000, total_cost = 1225, total_cookies = 24, cost_per_cookie = 51.0417
+        WHERE id = ${id}`,
+    ).rejects.toThrow(/set only by the confirming transaction/);
     await confirm(id);
     for (const reason of ["", " Padded", "x".repeat(501)]) {
       await expect(
@@ -345,19 +361,22 @@ describe("cost_snapshots for sessions", () => {
     ).rejects.toThrow(/cost_snapshots_one_parent_check/);
   });
 
-  it("takes ESTIMATED costs only while a draft, and ACTUAL ones only once confirmed", async () => {
+  it("takes ESTIMATED costs only while a draft, and ACTUAL ones only from the confirming transaction", async () => {
     const { id, itemId } = await draft();
-    await expect(
-      prisma.$executeRaw`INSERT INTO cost_snapshots (id, kind, component, amount, baking_session_item_id)
-        VALUES (${randomUUID()}, 'ACTUAL', 'INGREDIENT', 180, ${itemId})`,
-    ).rejects.toThrow(/A draft session can't take actual costs/);
-    await confirm(id);
+    const actual = (client: Raw = prisma) =>
+      client.$executeRaw`INSERT INTO cost_snapshots (id, kind, component, amount, baking_session_item_id)
+        VALUES (${randomUUID()}, 'ACTUAL', 'INGREDIENT', 180, ${itemId})`;
+    await expect(actual()).rejects.toThrow(/only by the transaction that confirms the session/);
+    await prisma.$transaction(async (tx) => {
+      await confirm(id, tx);
+      await actual(tx);
+    });
+    // A later transaction can't add to them.
+    await expect(actual()).rejects.toThrow(/only by the transaction that confirms the session/);
     await expect(
       prisma.$executeRaw`INSERT INTO cost_snapshots (id, kind, component, amount, baking_session_id)
         VALUES (${randomUUID()}, 'ESTIMATED', 'PACKAGING', 1, ${id})`,
     ).rejects.toThrow(/A confirmed session can't take estimated costs/);
-    await prisma.$executeRaw`INSERT INTO cost_snapshots (id, kind, component, amount, baking_session_item_id)
-      VALUES (${randomUUID()}, 'ACTUAL', 'INGREDIENT', 180, ${itemId})`;
     // The estimates are history now.
     await expect(
       prisma.$executeRaw`DELETE FROM cost_snapshots WHERE baking_session_item_id = ${itemId}`,
@@ -383,21 +402,32 @@ describe("baking_consumption", () => {
     return (await prisma.stockMovement.findFirstOrThrow()).id;
   }
 
-  function consume(itemId: string, stockMovementId: string) {
-    return prisma.$executeRaw`INSERT INTO baking_consumption (id, baking_session_item_id,
+  function consume(itemId: string, stockMovementId: string, client: Raw = prisma) {
+    return client.$executeRaw`INSERT INTO baking_consumption (id, baking_session_item_id,
       ingredient_id, scaled_qty, deducted_qty, unit_cost, cost, stock_movement_id)
       VALUES (${randomUUID()}, ${itemId}, ${flour}, 600, 600, 0.3, 180, ${stockMovementId})`;
   }
 
-  it("is recorded only for a confirmed session, once per movement, and never changes", async () => {
+  it("is recorded only by the confirming transaction, once per movement, and never changes", async () => {
     const { id, itemId } = await draft();
     const movement = await movementId();
     await expect(consume(itemId, movement)).rejects.toThrow(
-      /Consumption is recorded only for a confirmed session/,
+      /Consumption is recorded only by the transaction that confirms the session/,
     );
-    await confirm(id);
-    await consume(itemId, movement);
-    await expect(consume(itemId, movement)).rejects.toThrow(/stock_movement_id|ingredient_id/);
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await confirm(id, tx);
+        await consume(itemId, movement, tx);
+        await consume(itemId, movement, tx);
+      }),
+    ).rejects.toThrow(/stock_movement_id|ingredient_id/);
+    await prisma.$transaction(async (tx) => {
+      await confirm(id, tx);
+      await consume(itemId, movement, tx);
+    });
+    await expect(consume(itemId, movement)).rejects.toThrow(
+      /Consumption is recorded only by the transaction that confirms the session/,
+    );
     for (const change of [
       prisma.$executeRaw`UPDATE baking_consumption SET cost = 1`,
       prisma.$executeRaw`DELETE FROM baking_consumption`,
@@ -408,18 +438,21 @@ describe("baking_consumption", () => {
 
   it("needs positive quantities and non-negative costs", async () => {
     const { id, itemId } = await draft();
-    await confirm(id);
+    const stockMovementId = await movementId();
     await expect(
-      prisma.bakingConsumption.create({
-        data: {
-          bakingSessionItemId: itemId,
-          ingredientId: flour,
-          scaledQty: "0",
-          deductedQty: "0",
-          unitCost: "0.3",
-          cost: "0",
-          stockMovementId: await movementId(),
-        },
+      prisma.$transaction(async (tx) => {
+        await confirm(id, tx);
+        await tx.bakingConsumption.create({
+          data: {
+            bakingSessionItemId: itemId,
+            ingredientId: flour,
+            scaledQty: "0",
+            deductedQty: "0",
+            unitCost: "0.3",
+            cost: "0",
+            stockMovementId,
+          },
+        });
       }),
     ).rejects.toThrow(/baking_consumption_amounts_check/);
   });

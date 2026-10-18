@@ -625,7 +625,8 @@ describe("QA7 input handling at the server", () => {
 describe("QA7 database guards against direct writes", () => {
   async function confirmRaw(id: string) {
     await prisma.$executeRaw`UPDATE baking_sessions SET status = 'CONFIRMED', confirmed_at = now(),
-      confirmed_by_id = ${admin.id}, oven_cost = 225, ingredient_cost = 1220, total_cost = 1445,
+      confirmed_by_id = ${admin.id}, confirmed_xact = pg_current_xact_id(), oven_cost = 225,
+      ingredient_cost = 1220, total_cost = 1445,
       total_cookies = 24, cost_per_cookie = 60.2083 WHERE id = ${id}`;
   }
 
