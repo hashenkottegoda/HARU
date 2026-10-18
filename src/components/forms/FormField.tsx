@@ -36,7 +36,7 @@ export function FormField({ id, label, description, error, optional, children }:
 
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id} className="text-base">
+      <FieldLabel htmlFor={id} className="max-w-full text-base wrap-anywhere">
         {label}
         {optional && <span className="font-normal text-muted-foreground"> (optional)</span>}
       </FieldLabel>
