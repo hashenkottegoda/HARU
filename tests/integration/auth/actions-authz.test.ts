@@ -41,6 +41,19 @@ describe("every Server Action requires an admin", () => {
     const ids = actions.map((a) => a.id);
     expect(ids).toContain("auth/actions.ts → signOut");
     expect(ids).toContain("settings/actions.ts → saveOvenRate");
+    for (const name of [
+      "createIngredient",
+      "updateIngredient",
+      "archiveIngredient",
+      "addPurchaseOption",
+      "updatePurchaseOption",
+      "archivePurchaseOption",
+      "recordPurchase",
+      "reversePurchase",
+      "recordStockChange",
+    ]) {
+      expect(ids).toContain(`inventory/actions.ts → ${name}`);
+    }
   });
 
   it.each(actions)("$id redirects to /login without a session", async ({ fn }) => {
