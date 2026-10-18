@@ -445,7 +445,8 @@ export async function listRecipeFormIngredients(): Promise<RecipeFormIngredient[
       name: row.name,
       baseUnit: row.baseUnit,
       gramsPerUnit: str(row.gramsPerUnit),
-      unitCost: cost?.value ? toDbString(cost.value, SCALE.unitCost) : null,
+      // Unrounded, so the live preview matches the server to the cent (rounded at display).
+      unitCost: cost?.value ? cost.value.toFixed() : null,
       costSource: cost?.source ?? "NONE",
     };
   });

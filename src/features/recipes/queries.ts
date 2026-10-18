@@ -14,11 +14,13 @@ import {
 } from "./recipe.calc";
 
 // Reads for the recipe pages. Costs are estimates at today's prices (§4.6, §4.7), recomputed on
-// every read; every Decimal leaves here as a string (ARCH §3.2).
+// every read; every Decimal leaves here as a string (ARCH §3.2). Costs are never stored, so they
+// leave unrounded and are rounded once, for display, like the editor's live preview.
 
 const str = (value: Prisma.Decimal) => value.toString();
 const dec = (value: Prisma.Decimal) => new Decimal(value.toString());
-const money = (value: Decimal) => toDbString(value, SCALE.money);
+/** A computed value in full, in plain notation (no exponent), for rounding at display. */
+const exact = (value: Decimal) => value.toFixed();
 
 export type RecipeCost = {
   /** Σ priced lines only; `complete` is false when a line has no price. */
@@ -76,8 +78,8 @@ function costVersion(version: VersionRow, costs: Map<string, UnitCostEstimate>) 
       ingredientArchived: line.ingredient.archivedAt !== null,
       qty: str(line.qty),
       note: line.note,
-      unitCost: estimate.value && toDbString(estimate.value, SCALE.unitCost),
-      lineCost: estimate.value && money(qty.times(estimate.value)),
+      unitCost: estimate.value && exact(estimate.value),
+      lineCost: estimate.value && exact(qty.times(estimate.value)),
       costSource: estimate.source,
       // For the totals below.
       priced: { qty, unitCost: estimate.value },
@@ -95,9 +97,9 @@ function costVersion(version: VersionRow, costs: Map<string, UnitCostEstimate>) 
     standardCookieWeightG,
   });
   const cost: RecipeCost = {
-    recipeCost: money(total.total),
-    costPerGram: toDbString(perCookie.perGram, SCALE.unitCost),
-    costPerCookie: money(perCookie.perCookie),
+    recipeCost: exact(total.total),
+    costPerGram: exact(perCookie.perGram),
+    costPerCookie: exact(perCookie.perCookie),
     complete: total.complete,
     source: recipeCostSource(lines.map((line) => line.costSource)),
   };

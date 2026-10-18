@@ -108,16 +108,17 @@ describe("getRecipeVersion", () => {
       createdByName: "Recipe Reader",
     });
     expect(view?.lines.map((l) => [l.name, l.qty, l.unitCost, l.lineCost, l.costSource])).toEqual([
-      ["Flour", "300", "0.30000000", "90.0000", "WAC"],
-      ["Butter", "200", "1.80000000", "360.0000", "LATEST_PRICE"],
+      ["Flour", "300", "0.3", "90", "WAC"],
+      ["Butter", "200", "1.8", "360", "LATEST_PRICE"],
       ["Milk", "50", null, null, "NONE"],
-      ["Eggs", "2", "60.00000000", "120.0000", "WAC"],
+      ["Eggs", "2", "60", "120", "WAC"],
     ]);
-    // Rs. 570 over 651.5 g; per cookie = 570 × 50 / 651.5 = 43.74520…
+    // Rs. 570 over 651.5 g; per cookie = 570 × 50 / 651.5 = 43.74520… Costs leave unrounded (40
+    // significant digits) and are rounded once, for display (QA M5 D4).
     expect(view?.cost).toEqual({
-      recipeCost: "570.0000",
-      costPerGram: "0.87490407",
-      costPerCookie: "43.7452",
+      recipeCost: "570",
+      costPerGram: "0.8749040675364543361473522640061396776669",
+      costPerCookie: "43.74520337682271680736761320030698388335",
       complete: false,
       source: "NONE",
     });
@@ -127,9 +128,9 @@ describe("getRecipeVersion", () => {
     await makeOption(admin.id, milk, { packSize: "1000", packUnit: "ml", latestPrice: "400" });
     const { versionId } = await classic();
     expect((await getRecipeVersion(versionId))?.cost).toEqual({
-      recipeCost: "590.0000",
-      costPerGram: "0.90560246",
-      costPerCookie: "45.2801",
+      recipeCost: "590",
+      costPerGram: "0.9056024558710667689946277820414428242517",
+      costPerCookie: "45.28012279355333844973138910207214121259",
       complete: true,
       source: "LATEST_PRICE",
     });
@@ -152,7 +153,7 @@ describe("getRecipeVersion", () => {
       usesMeasuredDough: true,
       suggestedYield: 12,
       // Rs. 570 × 50 / 600
-      cost: { recipeCost: "570.0000", costPerGram: "0.95000000", costPerCookie: "47.5000" },
+      cost: { recipeCost: "570", costPerGram: "0.95", costPerCookie: "47.5" },
     });
     expect((await getRecipeVersion(versionId))?.isCurrent).toBe(false);
   });
@@ -163,7 +164,7 @@ describe("getRecipeVersion", () => {
     const view = await getRecipeVersion(versionId);
     expect(view?.lines.find((l) => l.name === "Flour")).toMatchObject({
       ingredientArchived: true,
-      lineCost: "90.0000",
+      lineCost: "90",
     });
   });
 
@@ -193,7 +194,10 @@ describe("listCookieTypes and getCookieType", () => {
         currentVersion: {
           id: expect.any(String),
           versionNumber: 2,
-          cost: expect.objectContaining({ costPerCookie: "43.7452", complete: false }),
+          cost: expect.objectContaining({
+            costPerCookie: "43.74520337682271680736761320030698388335",
+            complete: false,
+          }),
         },
       },
     ]);
@@ -246,7 +250,7 @@ describe("listRecipeFormIngredients", () => {
         name: "Butter",
         baseUnit: "G",
         gramsPerUnit: "1",
-        unitCost: "1.80000000",
+        unitCost: "1.8",
         costSource: "LATEST_PRICE",
       },
       {
@@ -254,7 +258,7 @@ describe("listRecipeFormIngredients", () => {
         name: "Eggs",
         baseUnit: "PIECE",
         gramsPerUnit: "50",
-        unitCost: "60.00000000",
+        unitCost: "60",
         costSource: "WAC",
       },
       {
@@ -262,7 +266,7 @@ describe("listRecipeFormIngredients", () => {
         name: "Flour",
         baseUnit: "G",
         gramsPerUnit: "1",
-        unitCost: "0.30000000",
+        unitCost: "0.3",
         costSource: "WAC",
       },
     ]);
