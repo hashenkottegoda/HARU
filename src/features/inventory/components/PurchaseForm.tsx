@@ -92,6 +92,8 @@ export function PurchaseForm({ ingredients, initialIngredientId, today }: Purcha
     formState: { errors, isSubmitting, isSubmitSuccessful, submitCount },
   } = useForm<Values, unknown, z.output<typeof recordPurchaseSchema>>({
     resolver: zodResolver(recordPurchaseSchema),
+    // The error summary takes focus after a failed submit (ARCH §7.5), not the first field.
+    shouldFocusError: false,
     defaultValues: initialValues,
   });
   useResetOnReturn(isSubmitSuccessful, () => {

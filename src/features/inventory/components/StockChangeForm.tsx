@@ -87,6 +87,8 @@ export function StockChangeForm({
     formState: { errors, isSubmitting, isSubmitSuccessful, submitCount },
   } = useForm<Values, unknown, z.output<typeof stockChangeSchema>>({
     resolver: zodResolver(stockChangeSchema),
+    // The error summary takes focus after a failed submit (ARCH §7.5), not the first field.
+    shouldFocusError: false,
     defaultValues: initialValues,
   });
   useResetOnReturn(isSubmitSuccessful, () => {

@@ -65,6 +65,8 @@ export function IngredientForm({
     formState: { errors, isSubmitting, isSubmitSuccessful, submitCount },
   } = useForm<Values, unknown, z.output<typeof ingredientSchema>>({
     resolver: zodResolver(ingredientSchema),
+    // The error summary takes focus after a failed submit (ARCH §7.5), not the first field.
+    shouldFocusError: false,
     defaultValues,
   });
   useResetOnReturn(isSubmitSuccessful, () => {
