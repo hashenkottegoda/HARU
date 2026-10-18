@@ -10,6 +10,7 @@ import {
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
   gotoReady,
+  viewportWidth,
   waitForHydration,
 } from "./helpers";
 
@@ -282,10 +283,11 @@ async function seedCookieTypes(suffix: string) {
   }
 }
 
-async function movementCount() {
+/** Movements of one ingredient: other tests (and the other worker) move other stock meanwhile. */
+async function movementCount(ingredientName: string) {
   const prisma = createTestPrisma();
   try {
-    return await prisma.stockMovement.count();
+    return await prisma.stockMovement.count({ where: { ingredient: { name: ingredientName } } });
   } finally {
     await prisma.$disconnect();
   }
@@ -306,7 +308,7 @@ test("records a two-type draft with the oven split by dough weight (G-07), then 
 }, testInfo) => {
   const suffix = randomUUID().slice(0, 6);
   const { flourName } = await seedCookieTypes(suffix);
-  const movementsBefore = await movementCount();
+  const movementsBefore = await movementCount(flourName);
 
   await gotoReady(page, "/baking");
   const newSession = page.getByRole("link", { name: "New session" });
@@ -410,7 +412,7 @@ test("records a two-type draft with the oven split by dough weight (G-07), then 
   await expect(figure(page, "Oven cost")).toHaveText(money(0.75 * rate));
   await expect(figure(page, "Cookies produced")).toHaveText("12");
 
-  expect(await movementCount()).toBe(movementsBefore);
+  expect(await movementCount(flourName)).toBe(movementsBefore);
 });
 
 test("starts a draft from a saved calculation", async ({ page }, testInfo) => {
@@ -478,4 +480,172 @@ test("starts a draft from a saved calculation", async ({ page }, testInfo) => {
   await expect(figure(page, "Cookies produced")).toHaveText("24");
   await expect(figure(page, "Raw dough")).toHaveText("1,680.0 g");
   await expect(figure(page, "Oven time")).toHaveText("1 h 30 min");
+});
+
+/** A one-type draft (24 × 50 g of a 600 g flour dough, 90 min) with 5,000 g flour in stock at Rs. 0.80/g. */
+async function seedStockedDraft(suffix: string) {
+  const prisma = createTestPrisma();
+  try {
+    const admin = await prisma.user.findUniqueOrThrow({ where: { email: SHARED_ADMIN.email } });
+    const flourName = `Stocked flour ${suffix}`;
+    const flour = await prisma.ingredient.create({
+      data: {
+        name: flourName,
+        nameKey: flourName.toLowerCase(),
+        category: "FLOUR_GRAIN",
+        baseUnit: "G",
+        gramsPerUnit: "1",
+        stockQty: "5000",
+        avgUnitCost: "0.8",
+        createdById: admin.id,
+        // Opening stock in the ledger, as inventory/service records it.
+        movements: {
+          create: [
+            {
+              type: "OPENING",
+              qtyDelta: "5000",
+              unitCost: "0.8",
+              valueDelta: "4000",
+              stockAfter: "5000",
+              avgUnitCostAfter: "0.8",
+              sourceType: "MANUAL",
+              idempotencyKey: `e2e-opening:${suffix}`,
+              createdById: admin.id,
+            },
+          ],
+        },
+      },
+    });
+    const name = `Confirm Cookie ${suffix}`;
+    const recipe = await prisma.recipe.create({
+      data: { name, nameKey: name.toLowerCase(), createdById: admin.id },
+    });
+    const version = await prisma.recipeVersion.create({
+      data: {
+        recipeId: recipe.id,
+        versionNumber: 1,
+        standardCookieWeightG: "50",
+        expectedYield: 12,
+        estimatedDoughG: "600",
+        idempotencyKey: randomUUID(),
+        createdById: admin.id,
+        lines: { create: [{ ingredientId: flour.id, qty: "600", sortOrder: 0 }] },
+      },
+    });
+    await prisma.recipe.update({
+      where: { id: recipe.id },
+      data: { currentVersionId: version.id },
+    });
+    const session = await prisma.bakingSession.create({
+      data: {
+        bakedOn: new Date("2026-10-19T00:00:00.000Z"),
+        ovenMinutes: 90,
+        ovenRateSnapshot: "150",
+        idempotencyKey: randomUUID(),
+        createdById: admin.id,
+        costSnapshots: {
+          create: [
+            { kind: "ESTIMATED", component: "INGREDIENT", amount: "960", meta: { complete: true } },
+            { kind: "ESTIMATED", component: "OVEN", amount: "225" },
+          ],
+        },
+        items: {
+          create: [
+            {
+              recipeVersionId: version.id,
+              sortOrder: 0,
+              cookieWeightG: "50",
+              cookiesProduced: 24,
+              doughG: "1200",
+              factor: "2",
+              costSnapshots: {
+                create: [
+                  {
+                    kind: "ESTIMATED",
+                    component: "INGREDIENT",
+                    amount: "960",
+                    meta: { complete: true },
+                  },
+                  { kind: "ESTIMATED", component: "OVEN", amount: "225" },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+    return { sessionId: session.id, flourId: flour.id, flourName };
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+async function stockQty(ingredientId: string) {
+  const prisma = createTestPrisma();
+  try {
+    return (
+      await prisma.ingredient.findUniqueOrThrow({ where: { id: ingredientId } })
+    ).stockQty.toFixed(1);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+test("confirms a draft, reverses it with a reason and duplicates it as a new draft", async ({
+  page,
+}, testInfo) => {
+  test.skip(![360, 1280].includes(viewportWidth(page)), "journeys run at 360 and 1280 (ARCH §8.4)");
+  const suffix = randomUUID().slice(0, 6);
+  const { sessionId, flourId, flourName } = await seedStockedDraft(suffix);
+
+  await gotoReady(page, `/baking/${sessionId}`);
+  const confirm = page.getByRole("button", { name: "Confirm session" });
+  await waitForHydration(confirm);
+  await confirm.click();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Confirm this session?" }),
+  ).toBeFocused();
+  const row = page.getByRole("row").filter({ hasText: flourName });
+  await expect(row.getByRole("cell").nth(0)).toHaveText("1,200.0 g");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("5,000.0 g");
+  await expect(row.getByRole("cell").nth(2)).toHaveText("3,800.0 g");
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page, testInfo);
+  await page.getByRole("button", { name: "Yes, confirm and deduct stock" }).click();
+
+  await expect(page.getByText(/^Confirmed: its ingredients were deducted/)).toBeVisible();
+  // 1,200 g × Rs. 0.80 + Rs. 225 oven = Rs. 1,185.00; / 24 = Rs. 49.375 → Rs. 49.38.
+  await expect(figure(page, "Total cost")).toHaveText("Rs. 1,185.00");
+  await expect(figure(page, "Cost per cookie")).toHaveText("Rs. 49.38");
+  await expect(
+    page.getByRole("link", { name: `${flourName}: stock ledger` }).filter({ visible: true }),
+  ).toBeVisible();
+  expect(await stockQty(flourId)).toBe("3800.0");
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page, testInfo);
+
+  // Reverse: a reason is required.
+  const reverse = page.getByRole("button", { name: "Reverse session" });
+  await waitForHydration(reverse);
+  await reverse.click();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Reverse this session?" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Yes, reverse and return stock" }).click();
+  await expect(page.getByText("Enter the reason for reversing")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Reason" })).toBeFocused();
+  await expectNoAxeViolations(page, testInfo);
+  await page.getByRole("textbox", { name: "Reason" }).fill("Weighed the wrong tray");
+  await page.getByRole("button", { name: "Yes, reverse and return stock" }).click();
+  await expect(page.getByText(/^Reversed: its stock was returned/)).toBeVisible();
+  await expect(page.getByText("Weighed the wrong tray")).toBeVisible();
+  expect(await stockQty(flourId)).toBe("5000.0");
+
+  // Re-record it as a new draft.
+  await page.getByRole("button", { name: "Duplicate as new draft" }).click();
+  await expect(page).toHaveURL(/\/baking\/[0-9a-f-]{36}\/edit$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Edit draft" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Cookies produced" })).toHaveValue("24");
+  await gotoReady(page, `/baking/${sessionId}`);
+  await expect(page.getByRole("link", { name: "a new session" })).toBeVisible();
 });
