@@ -1,0 +1,668 @@
+# HARU Admin: Architecture
+
+> Status: **approved by the owner (2026-10-18).** M0 (scaffold, tooling, brand foundation) is implemented, together with the responsive shell from M1. See `docs/IMPLEMENTATION_PLAN.md` for progress.
+> Business requirements live in [`HARU_Admin_System_Plan.md`](../HARU_Admin_System_Plan.md) (the "plan"). If this document disagrees with the plan, the plan wins. Record the conflict in §10 and ask.
+
+## Contents
+
+1. [Overview and principles](#1-overview-and-principles)
+2. [Technology stack](#2-technology-stack)
+3. [Module boundaries and folder layout](#3-module-boundaries-and-folder-layout)
+4. [Domain rules and exact formulas](#4-domain-rules-and-exact-formulas)
+5. [Data model](#5-data-model)
+6. [Transactions, idempotency and corrections](#6-transactions-idempotency-and-corrections)
+7. [UI, brand and responsive design](#7-ui-brand-and-responsive-design)
+8. [Testing strategy](#8-testing-strategy)
+9. [Security](#9-security)
+10. [Decision log](#10-decision-log)
+11. [Open questions and risks](#11-open-questions-and-risks)
+
+---
+
+## 1. Overview and principles
+
+HARU Admin is a private, responsive web app for one small home bakery. A handful of named admins use it from phones and laptops to:
+
+- keep ingredient stock and its value accurate (weighted-average cost),
+- maintain versioned cookie recipes,
+- scale a recipe for any cookie count and size without touching stock,
+- record baking sessions that deduct stock once, transactionally, and
+- see estimated and actual cost per cookie.
+
+Principles, in priority order:
+
+1. **Correct money and stock.** Decimal maths only, one ledger for every stock change, every multi-row write in one DB transaction, history is never mutated.
+2. **Simple and readable.** Feature folders with a few fixed layers. No generic repositories, DI containers, event buses or base classes.
+3. **Server is the authority.** The server checks auth, validates every input and recomputes every cost. The client only previews.
+4. **Usable on a phone.** Every core workflow works at 360 px with no horizontal page scroll and meets WCAG 2.2 AA.
+5. **Verified automatically.** Pure domain maths is unit tested test-first with golden examples. DB behaviour is integration tested against real Postgres. Key flows are e2e tested at four viewport widths with axe.
+
+## 2. Technology stack
+
+| Concern | Choice | Notes |
+|---|---|---|
+| Framework | **Next.js (App Router), latest stable at scaffold time** | Server Components by default, Server Actions for mutations. In Next 16+ `middleware.ts` is called `proxy.ts`. It is used for redirects only, never for authorization (§9). |
+| Language | **TypeScript `strict`** | Also `noUncheckedIndexedAccess` and `noImplicitOverride`. No `any` without an explaining comment. |
+| Database | **PostgreSQL 16+** | Local via Docker Compose. Separate `haru_test` DB for integration tests. |
+| ORM | **Prisma** | Typed client, migrations, `Decimal` (decimal.js) for `NUMERIC` columns. |
+| Auth | **Better Auth** (email + password, Prisma adapter) | Sign-up disabled. Admins are created by a CLI script. DB sessions, httpOnly cookies, built-in sign-in rate limiting. See §10 D-07. |
+| Styling | **Tailwind CSS v4** + **shadcn/ui** | Tokens as CSS variables (§7). shadcn components are copied into `src/components/ui` and owned by us. |
+| Forms | **React Hook Form** + **Zod** (`@hookform/resolvers`) | The same Zod schema runs on the client (UX) and the server (authority). |
+| Decimal maths | **decimal.js** via `Prisma.Decimal` | One shared `Decimal` config (§4.1). |
+| Dates | `date-fns` + `@date-fns/tz` | Business timezone `Asia/Colombo`. Store `timestamptz`. Baking date is a `date`. |
+| Unit / integration tests | **Vitest** | `unit` project (no DB) and `integration` project (real Postgres). |
+| E2E | **Playwright** + **@axe-core/playwright** | Viewports 360 / 768 / 1280 / 1920. |
+| Package manager | **pnpm** | Lockfile committed. Node version pinned via `.nvmrc` + `engines`. |
+| Lint / format | ESLint (Next config + `typescript-eslint` strict) + Prettier (`prettier-plugin-tailwindcss`) | |
+
+Nothing in the requested stack needed to change. The only addition is the auth library, because the plan says "secure admin login" without naming one.
+
+## 3. Module boundaries and folder layout
+
+### 3.1 Folder layout
+
+```
+public/brand/                 logo.png + generated icons (§7.1)
+prisma/
+  schema.prisma
+  migrations/
+  seed.ts                     dev-only sample data
+scripts/
+  create-admin.ts             interactive CLI: create/reset an admin user
+  generate-icons.ts           builds favicon / app icons from logo.png
+src/
+  app/
+    (auth)/login/page.tsx
+    (admin)/layout.tsx        app shell; calls requireAdmin()
+    (admin)/page.tsx          dashboard
+    (admin)/inventory/...     ingredients, purchases, movements
+    (admin)/recipes/...       cookie types + versions
+    (admin)/calculator/...    calculator + saved calculations + print sheet
+    (admin)/baking/...        sessions
+    (admin)/reports/...
+    (admin)/settings/...
+    api/auth/[...all]/route.ts   Better Auth handler
+    not-found.tsx  loading.tsx  icon/apple-icon files
+  features/
+    auth/          settings/      inventory/     recipes/
+    calculator/    baking/        reports/       dashboard/
+      <feature>/
+        *.calc.ts       pure domain functions (+ *.calc.test.ts beside them)
+        schemas.ts      Zod schemas shared by client and server
+        queries.ts      reads, import "server-only"
+        service.ts      writes + transactions, import "server-only"
+        actions.ts      "use server"; thin Server Actions
+        components/     UI for this feature only
+  components/
+    ui/               shadcn primitives
+    brand/BrandLogo.tsx
+    layout/           AppShell, Sidebar, MobileNav, PageHeader
+    data/             ResponsiveTable, Money, Quantity, EmptyState
+  lib/
+    db.ts             PrismaClient singleton (server-only)
+    decimal.ts        Decimal config, parse/serialize helpers
+    money.ts          formatLKR, rounding helpers
+    units.ts          base units, kg→g / L→ml input conversion, display formatting
+    auth/guard.ts     requireAdmin(), getAdmin()
+    action-result.ts  ActionResult<T> type + helpers
+    env.ts            Zod-validated process.env
+tests/
+  integration/      Vitest specs against haru_test DB
+  e2e/              Playwright specs + fixtures
+  helpers/          factories, db reset, golden data
+```
+
+### 3.2 Layers inside a feature
+
+| Layer | May import | Must not |
+|---|---|---|
+| `*.calc.ts` | `lib/decimal`, `lib/units`, `lib/money`, other features' `*.calc.ts` | Prisma, React, `server-only`, I/O, `Date.now()` (pass time in) |
+| `schemas.ts` | `zod`, `lib/*` pure helpers | Prisma, React |
+| `queries.ts` / `service.ts` | `lib/db`, own `*.calc.ts`, other features' `queries.ts`/`service.ts`/`*.calc.ts` | React, other features' components |
+| `actions.ts` | `lib/auth/guard`, own `schemas.ts`, own `service.ts` | Prisma directly, business maths |
+| `components/` | `components/*`, own `schemas.ts`, types, `lib/money`/`lib/units` formatting, own `actions.ts`. For **live previews only**, own `*.calc.ts`, whose result is never sent to the server as truth | Prisma, `queries.ts`/`service.ts` in client components |
+
+Every Server Action has the same shape:
+
+```ts
+"use server";
+export async function recordPurchase(input: unknown): Promise<ActionResult<{ purchaseId: string }>> {
+  const admin = await requireAdmin();                 // 1. authz (throws/redirects)
+  const parsed = recordPurchaseSchema.safeParse(input);  // 2. validate
+  if (!parsed.success) return fieldErrors(parsed.error);
+  return inventoryService.recordPurchase(parsed.data, admin.id); // 3. service does the work, returns ActionResult
+}
+```
+
+`ActionResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string; fieldErrors?: Record<string, string[]> }`. Expected business failures (insufficient stock, already confirmed) are returned results, not thrown errors. Unexpected errors are logged without request bodies and shown generically.
+
+Decimals cross the server→client boundary as **strings** (`Decimal.toFixed()`), never as `number`.
+
+### 3.3 Features and allowed dependencies
+
+| Feature | Responsibility | May depend on |
+|---|---|---|
+| `auth` | login/logout, `requireAdmin`, admin CLI | — |
+| `settings` | oven rate and other key/value settings | auth |
+| `inventory` | ingredients, purchase options, purchases, stock ledger, WAC, adjustments, waste | auth |
+| `recipes` | cookie types, recipe versions, dough estimate, recipe cost | inventory (read unit costs) |
+| `calculator` | scaling, temporary + saved calculations, print sheet | recipes, inventory (read) |
+| `baking` | sessions, oven allocation, confirmation, reversal | recipes, inventory (**`inventory/service.consumeStock`, `reverseMovements`** for writes), settings |
+| `reports` | read-only aggregates | all (read-only `queries.ts`) |
+| `dashboard` | summary cards, quick actions | reports, inventory, baking (read-only) |
+
+No cycles. Only `inventory/service.ts` writes `stock_movements` and `ingredients.stock_qty / avg_unit_cost`. Baking calls it inside the caller's transaction (functions take a `tx: Prisma.TransactionClient`).
+
+## 4. Domain rules and exact formulas
+
+All functions in this section live in `*.calc.ts` files and are pure.
+
+### 4.1 Numbers, precision and rounding
+
+- **Never use JS `number`** for money, quantities, factors or rates. Use `Decimal` everywhere. `number` is allowed only for integer counts (cookies, packs, minutes) and is converted to `Decimal` before any maths.
+- Global config: `Decimal.set({ precision: 40, rounding: Decimal.ROUND_HALF_UP })`.
+- Storage precision (Postgres `NUMERIC`):
+
+| Kind | Column type | Example |
+|---|---|---|
+| Money amounts (totals, prices, costs) | `Decimal(14,4)` | `1234.5000` |
+| Unit cost per base unit (Rs/g, Rs/ml, Rs/piece) and WAC | `Decimal(18,8)` | `2.13333333` |
+| Quantities in base unit (stock, recipe, consumption) | `Decimal(14,4)` | `1500.0000` g |
+| Scale factor | `Decimal(18,10)` | `1.4000000000` |
+| Grams per unit | `Decimal(10,4)` | `50.0000` g/piece |
+| Rates (oven Rs/hour) | `Decimal(14,4)` | `150.0000` |
+
+- Intermediate maths is **not rounded**. Round **once**, when persisting, to the column scale (ROUND_HALF_UP), and again for **display only**.
+- Display: money `Rs. 1,234.50` (2 dp, `en-LK` grouping, prefix `Rs.`). Quantities: g/ml to 1 dp (shown as kg/L when ≥ 1000 in summary views, raw base unit in editing views), pieces to 2 dp. Factors to 4 dp. Always `tabular-nums`.
+- Single formatting entry points: `formatLKR(d)`, `formatQty(d, unit)`, `formatFactor(d)`. Components never call `toFixed` directly.
+
+### 4.2 Units and dough weight
+
+- Base units: `G`, `ML`, `PIECE`. All stock, purchase-option sizes, recipe quantities and consumption are stored in the base unit.
+- Input conveniences such as kg→g ×1000 and L→ml ×1000 are converted in `lib/units.ts` before validation. Only base units are persisted.
+- `ingredients.grams_per_unit` (D-02) turns any quantity into dough weight:
+  - `G`: always `1` (not editable).
+  - `ML`: required, default `1` (e.g. milk `1.03`, vanilla `1`).
+  - `PIECE`: required, no default (e.g. egg `50`).
+- `doughGrams(qty, ingredient) = qty × grams_per_unit`.
+
+### 4.3 Purchases and weighted-average cost (WAC)
+
+Per ingredient we keep `stock_qty` (base unit) and `avg_unit_cost` (Rs per base unit, nullable until the first priced stock arrives).
+
+A purchase of `packs` × a pack of `pack_size` base units at `price_per_pack`:
+
+```
+purchase_qty   = packs × pack_size
+purchase_total = packs × price_per_pack
+unit_cost      = purchase_total / purchase_qty
+
+if stock_qty == 0 or avg_unit_cost is null:
+    new_avg = unit_cost
+else:
+    new_avg = (stock_qty × avg_unit_cost + purchase_total) / (stock_qty + purchase_qty)
+new_stock = stock_qty + purchase_qty
+```
+
+- The purchase row stores its own `pack_size`, `packs`, `price_per_pack`, `total_cost` and a link to the purchase option, if one was used. History never depends on the option's later values.
+- If the admin used a **new pack size** they may tick "save as purchase option" (default on).
+- If the price differs from the option's `latest_price`, the UI shows the old and new prices and asks the admin to confirm "price changed". On save, `purchase_options.latest_price` and `latest_price_at` are updated. Every purchase is the price history (no separate price table).
+
+### 4.4 Outgoing movements (consumption, waste, negative adjustment)
+
+```
+cost       = qty × avg_unit_cost      (rounded to 4 dp when stored)
+new_stock  = stock_qty − qty          (must be ≥ 0, otherwise rejected)
+avg_unit_cost unchanged
+```
+
+If `avg_unit_cost` is null (stock arrived with no price), outgoing movements are rejected with `NO_COST_BASIS`. In practice this cannot happen because every incoming movement requires a cost.
+
+When stock reaches exactly 0, `avg_unit_cost` is **kept** (last known WAC) for estimates. The next purchase replaces it (rule above).
+
+### 4.5 Incoming non-purchase movements
+
+- **Positive manual adjustment** (e.g. a stock count found extra): the admin enters qty and unit cost (default = current WAC, else latest option price per unit). It is applied with the WAC formula exactly like a purchase.
+- **Reversal of an outgoing movement** (§6.3): it returns `qty` at the **original movement's unit cost** and is applied with the WAC formula. If WAC has not moved since, it is unchanged.
+- **Opening stock** for a newly created ingredient is entered as an adjustment with a unit cost. It is never a bare edit of `stock_qty`.
+
+### 4.6 Estimate unit cost (for recipes and calculator)
+
+Estimates need a price even when stock is empty:
+
+```
+estimateUnitCost(ingredient) =
+    avg_unit_cost                         if not null
+    else min over purchase options of (latest_price / pack_size)   if any option has a price
+    else null  → line marked "no price", totals flagged incomplete
+```
+
+The source (`WAC` | `LATEST_PRICE` | `NONE`) is returned with the value and shown in the UI.
+
+### 4.7 Recipes
+
+A cookie type (`recipes` row) has many immutable `recipe_versions`. A version has lines (`recipe_ingredients`) with `qty` in the ingredient's base unit. `PIECE` quantities in the **standard** recipe must be whole numbers (validated).
+
+```
+estimated_dough_g = Σ line.qty × ingredient.grams_per_unit
+base_dough_g      = measured_dough_g ?? estimated_dough_g        (version.use_measured decides; see below)
+recipe_cost       = Σ line.qty × estimateUnitCost(ingredient)
+cost_per_gram     = recipe_cost / base_dough_g
+cost_per_cookie   = cost_per_gram × standard_cookie_weight_g
+suggested_yield   = floor(base_dough_g / standard_cookie_weight_g)   (pre-fills expected_yield; admin may override)
+```
+
+- `measured_dough_g` is optional. If it is null, the estimate is used and the UI says "using estimated weight". This covers the plan's "option to use estimated weight". There is no separate flag: `base_dough_g = measured_dough_g if present else estimated_dough_g`. `estimated_dough_g` is persisted on the version as a snapshot.
+- Saving any change to lines, measured weight, standard weight or yield **creates a new version** (`version_number + 1`) and points `recipes.current_version_id` to it. Name, description and image belong to the cookie type and are not versioned.
+- Versions are never updated or deleted. A version can be **archived** to hide it from pickers, unless it is the current version.
+
+### 4.8 Scaling (calculator and baking)
+
+Inputs: a recipe version, `cookies` (integer ≥ 1) and `cookie_weight_g` (> 0).
+
+```
+total_dough_g = cookies × cookie_weight_g
+for each line:
+    scaled_qty = line.qty × total_dough_g / base_dough_g      ← multiply BEFORE dividing
+    if unit == PIECE:
+        display_qty = scaled_qty                               (e.g. 1.4 eggs)
+        cost_qty    = ceil( round(scaled_qty, 6) )             (e.g. 2 eggs)
+    else:
+        display_qty = cost_qty = scaled_qty
+    line_cost = cost_qty × unit_cost
+factor             = total_dough_g / base_dough_g               (displayed; not used to compute lines)
+ingredient_cost    = Σ line_cost
+cost_per_cookie    = ingredient_cost / cookies
+```
+
+- Multiplying before dividing, then rounding to 6 dp before `ceil`, makes sure an exact integer such as 2 eggs never becomes 3 because of a tail like `2.0000000001`. This is a golden test (§8.2, G-06).
+- **Calculator** uses `estimateUnitCost`. **Baking confirmation** uses the live `avg_unit_cost` at confirmation (§4.9).
+- **Stock warning** (calculator and draft session): for each ingredient, `required = Σ cost_qty` across lines and items, compared with `stock_qty`. It shows "short by X". It never blocks the calculator.
+
+### 4.9 Baking sessions and oven allocation
+
+A session has items (one per cookie type + version). Per item the admin enters `cookie_weight_g`, `cookies_produced` and `waste_count`.
+
+```
+saleable_count = cookies_produced − waste_count       (0 ≤ waste_count ≤ cookies_produced)
+item_dough_g   = cookies_produced × cookie_weight_g
+consumption    = scaled lines (§4.8) using cookies_produced; PIECE lines deducted at cost_qty (whole, D-01)
+```
+
+Rounding up per item is deliberate: each cookie type is a separate dough, and eggs aren't shared between doughs.
+
+**Oven cost** (session level):
+
+```
+oven_hours = oven_minutes / 60
+oven_cost  = oven_hours × oven_rate_snapshot          (oven_rate_snapshot copied from settings when the session is created; default 150.0000)
+```
+
+**Allocation** in proportion to raw dough weight:
+
+```
+total_dough_g = Σ item_dough_g
+item_oven_cost_i = oven_cost × item_dough_g_i / total_dough_g     (computed exactly)
+```
+
+Items are rounded to 4 dp with the **largest-remainder method**: floor each share to 4 dp, then give the leftover 0.0001 units one by one to the items with the largest discarded remainders. Ties go to the item listed first (lowest `sort_order`). The shares then add up exactly to `oven_cost` (rounded to 4 dp). With a single item, that item receives all of `oven_cost` (falls out of the formula).
+
+**Costs at confirmation** (persisted, and also written as `cost_snapshots` components):
+
+```
+item_ingredient_cost = Σ consumption_qty × avg_unit_cost_at_confirmation
+item_total_cost      = item_ingredient_cost + item_oven_cost
+item_cost_per_cookie = item_total_cost / cookies_produced            (plan §13: divide by cookies produced)
+item_cost_per_saleable = item_total_cost / saleable_count            (informational; null if saleable_count = 0)
+
+session_ingredient_cost = Σ item_ingredient_cost
+session_total_cost      = session_ingredient_cost + oven_cost
+session_cost_per_cookie = session_total_cost / Σ cookies_produced
+```
+
+Oven minutes must be ≥ 0. Zero is allowed (e.g. a no-bake trial) and gives an oven cost of 0.
+
+### 4.10 Estimated vs actual cost
+
+- **Estimated** cost is what the plan expects before baking. It is computed with `estimateUnitCost` at the time the draft session (or saved calculation) was last saved. It is stored as `cost_snapshots` with `kind = ESTIMATED`.
+- **Actual** cost is computed at confirmation from the real `avg_unit_cost` values used for deduction, plus the allocated oven cost. It is stored with `kind = ACTUAL`.
+- Reports compare them per session item and per cookie type over time. The difference comes from price changes between drafting and confirming, rounding eggs up, and the oven cost (not in calculator estimates unless an expected oven time is entered).
+- The calculator can optionally take an **expected oven time** to include an estimated oven share (one type ⇒ full cost). It is optional, off by default.
+
+### 4.11 Cost components
+
+Every cost amount stored for a session item or saved calculation is a `cost_snapshots` row with a `component`:
+`INGREDIENT`, `OVEN`, and reserved-for-later `PACKAGING`, `LABEL`, `SEALING`, `DELIVERY`, `PAYMENT_FEE`, `OTHER`. v1 writes only `INGREDIENT` and `OVEN`. Totals are sums of components, so future costs slot in without schema changes.
+
+## 5. Data model
+
+Prisma models use PascalCase. Tables use snake_case via `@@map`, matching the plan's names. IDs are `String @id @default(uuid(7))` (time-ordered UUIDs; fall back to `cuid()` if the scaffolded Prisma version lacks `uuid(7)` and record it in §10). Every table has `created_at`. Mutable tables have `updated_at`. Business writes record `created_by_id → users.id`.
+
+### 5.1 Entity overview
+
+```
+users ─┬─< auth_sessions / auth_accounts / auth_verifications   (Better Auth tables)
+       └─ (created_by on most business rows)
+
+settings (key, value, updated_by)                          oven_rate_lkr_per_hour = 150.0000
+
+ingredients ─┬─< purchase_options
+             ├─< ingredient_purchases >── purchase_options (nullable)
+             ├─< stock_movements
+             └─< recipe_ingredients
+
+recipes (cookie types) ─< recipe_versions ─< recipe_ingredients
+recipes.current_version_id ──> recipe_versions
+
+recipe_versions ─< recipe_calculations (+ calculation lines as JSON snapshot)
+
+baking_sessions ─< baking_session_items >── recipe_versions
+baking_session_items ─< baking_consumption >── ingredients
+baking_consumption ── stock_movements (1:1 via movement_id)
+
+cost_snapshots >── baking_sessions | baking_session_items | recipe_calculations
+```
+
+### 5.2 Tables
+
+Only the important columns are listed. `id`, `created_at` and `updated_at` are implied.
+
+**users**: `name`, `email` (unique, citext/lower-cased), `email_verified`, `image?`, `role` (`ADMIN`, the only value in v1), `disabled_at?`. Plus Better Auth's `auth_sessions`, `auth_accounts` (holds password hash) and `auth_verifications`.
+
+**settings**: `key` (PK), `value` (text, parsed by Zod per key), `updated_by_id`. Seeded with `oven_rate_lkr_per_hour = 150.0000`.
+
+**ingredients**
+- `name` (unique, case-insensitive), `category` (enum, initially `FLOUR_GRAIN | DAIRY_FAT | SUGAR_SWEETENER | CHOCOLATE | EGG | FLAVOURING | LEAVENING | NUT_FRUIT | OTHER`, editable later), `base_unit` (`G|ML|PIECE`, **immutable once any movement exists**), `grams_per_unit Decimal(10,4)`
+- `stock_qty Decimal(14,4) ≥ 0` (CHECK), `avg_unit_cost Decimal(18,8)?`, `low_stock_threshold Decimal(14,4)`
+- `supplier?`, `notes?`, `archived_at?`
+- Ingredients are archived, never deleted, once referenced.
+
+**purchase_options**
+- `ingredient_id`, `label?` (e.g. "Anchor 1 kg"), `pack_size Decimal(14,4) > 0` (base unit), `latest_price Decimal(14,4)?`, `latest_price_at?`, `archived_at?`
+- Unique `(ingredient_id, pack_size, label)`.
+
+**ingredient_purchases**
+- `ingredient_id`, `purchase_option_id?`, `purchased_on date`, `pack_size`, `packs int ≥ 1`, `price_per_pack Decimal(14,4)`, `total_cost Decimal(14,4)`, `base_qty Decimal(14,4)`, `price_changed bool`, `supplier?`, `notes?`, `created_by_id`, `idempotency_key` (unique, sent by the form to stop double submission).
+
+**stock_movements** (append-only ledger)
+- `ingredient_id`, `type` (`PURCHASE | BAKING_CONSUMPTION | WASTE | ADJUSTMENT_IN | ADJUSTMENT_OUT | OPENING | REVERSAL`)
+- `qty_delta Decimal(14,4)` (signed), `unit_cost Decimal(18,8)`, `value_delta Decimal(14,4)` (signed)
+- `stock_after Decimal(14,4)`, `avg_unit_cost_after Decimal(18,8)`. These snapshots make the ledger auditable and easy to replay.
+- `source_type` (`PURCHASE | BAKING_SESSION | MANUAL`), `source_id?`, `reverses_movement_id?` (unique, so a movement can be reversed at most once), `reason?`, `created_by_id`, `occurred_at`
+- `idempotency_key` **unique**. Baking uses `bake:{sessionId}:{itemId}:{ingredientId}`.
+- No UPDATE or DELETE. Enforced in code, and by a DB trigger that rejects UPDATE/DELETE (added in the M4 migration).
+
+**recipes** (cookie types)
+- `name` (unique), `description?`, `image_path?` (reserved; upload is a later milestone), `current_version_id?` (FK, set after the first version), `archived_at?`
+
+**recipe_versions** (immutable)
+- `recipe_id`, `version_number` (unique per recipe), `standard_cookie_weight_g Decimal(14,4)`, `expected_yield int`, `estimated_dough_g Decimal(14,4)`, `measured_dough_g Decimal(14,4)?`, `notes?`, `archived_at?`, `created_by_id`
+- No `updated_at`. Only `archived_at` may change.
+
+**recipe_ingredients**
+- `recipe_version_id`, `ingredient_id`, `qty Decimal(14,4) > 0`, `sort_order`, `note?`. Unique `(recipe_version_id, ingredient_id)`.
+
+**recipe_calculations** (saved calculator results)
+- `name?`, `recipe_version_id`, `cookies int`, `cookie_weight_g`, `total_dough_g`, `factor Decimal(18,10)`, `expected_oven_minutes int?`, `lines jsonb` (snapshot per line: ingredient id + name, unit, display_qty, cost_qty, unit_cost, cost_source, line_cost), `ingredient_cost`, `cost_per_cookie`, `created_by_id`, `archived_at?`
+- The snapshot is shown as it was saved. The UI offers "recalculate with current prices" to create a new temporary calculation.
+
+**baking_sessions**
+- `baked_on date`, `status` (`DRAFT | CONFIRMED | CANCELLED | REVERSED`), `oven_minutes int ≥ 0`, `oven_rate_snapshot Decimal(14,4)`, `oven_temperature_c int?`, `preheat_minutes int?`, `notes?`
+- Set at confirmation: `oven_cost`, `ingredient_cost`, `total_cost`, `total_cookies`, `cost_per_cookie`, `confirmed_at`, `confirmed_by_id`
+- `cancelled_at/by`, `reversed_at/by`, `reversal_reason`, `corrected_by_session_id?` (links to the replacement session)
+- `lock_version int` (optimistic concurrency on draft edits)
+
+**baking_session_items**
+- `baking_session_id`, `recipe_version_id`, `sort_order`, `cookie_weight_g`, `cookies_produced int ≥ 1`, `waste_count int ≥ 0` (CHECK ≤ produced), `dough_g`, `factor`
+- Set at confirmation: `ingredient_cost`, `oven_cost`, `total_cost`, `cost_per_cookie`, `cost_per_saleable?`
+- Unique `(baking_session_id, recipe_version_id)`. One line per cookie type version per session (D-10).
+
+**baking_consumption**
+- `baking_session_item_id`, `ingredient_id`, `scaled_qty` (fractional, for the record), `deducted_qty` (whole for PIECE), `unit_cost`, `cost`, `stock_movement_id` (unique FK)
+
+**cost_snapshots**
+- `kind` (`ESTIMATED | ACTUAL`), `component` (§4.11), `amount Decimal(14,4)`, `per_cookie Decimal(14,4)?`
+- Exactly one of `baking_session_id`, `baking_session_item_id`, `recipe_calculation_id` (CHECK constraint)
+- `captured_at`, `meta jsonb?` (e.g. oven rate, minutes)
+
+### 5.3 Future tables (not built in v1)
+
+`products`, `packaging_materials`, `orders`, `order_items`, `payments`, `expenses` and `monthly_financial_summaries` will reference existing rows: products → recipes, packaging materials → their own stock ledger or a generalized one, orders → products, expenses → cost components. v1 choices that keep this open:
+
+- cost components are an enum on `cost_snapshots`, not columns,
+- `stock_movements.source_type` is an extensible enum,
+- cookie types (`recipes`) have stable IDs and are never deleted.
+
+### 5.4 Indexes and constraints (minimum)
+
+- `stock_movements (ingredient_id, occurred_at desc)`; `ingredient_purchases (ingredient_id, purchased_on desc)`; `baking_sessions (status, baked_on desc)`; `recipe_versions (recipe_id, version_number)` unique.
+- CHECKs: non-negative stock, positive quantities and pack sizes, `waste_count ≤ cookies_produced`, exactly-one-parent on `cost_snapshots`. Prisma can't express CHECKs, so they are added by hand in the migration SQL (an allowed edit **before** the migration is first applied).
+
+## 6. Transactions, idempotency and corrections
+
+### 6.1 Writes that touch stock
+
+All of these happen in `prisma.$transaction(async (tx) => …)` inside `inventory/service.ts`:
+
+1. Lock the affected ingredient rows **in ascending id order** (to avoid deadlocks): ``tx.$queryRaw`SELECT id FROM ingredients WHERE id = ANY(${ids}) FOR UPDATE` `` (a parameterized tagged template; `$queryRawUnsafe` is forbidden).
+2. Re-read `stock_qty` and `avg_unit_cost` under the lock and compute with the pure functions (§4.3–4.5).
+3. Insert the `stock_movements` row(s) with snapshots, then update `ingredients`.
+4. If any check fails (negative stock, missing cost), throw a typed `DomainError`. The transaction rolls back and the service turns it into an `ActionResult`.
+
+### 6.2 Confirming a baking session (exactly once)
+
+`baking/service.confirmSession(sessionId, expectedLockVersion, adminId)`:
+
+1. In one transaction: `UPDATE baking_sessions SET status='CONFIRMED', … WHERE id=$1 AND status='DRAFT' AND lock_version=$2`. If 0 rows are updated, return `ALREADY_CONFIRMED` / `STALE` without deducting anything. This conditional update is the idempotency guard: a double click, two tabs or a retried request can only win once.
+2. Load items and version lines, compute consumption (§4.8–4.9) and aggregate required quantity per ingredient.
+3. Call `inventory.consumeStock(tx, lines)`. It locks the ingredients, checks **all** of them for sufficient stock, and returns every shortage at once (`INSUFFICIENT_STOCK` with a list) so the admin can fix it in one go. Nothing is written if any line is short.
+4. Insert `baking_consumption`, movements (unique `idempotency_key`s as a second guard), item and session costs, and `ACTUAL` cost snapshots.
+5. Commit. Integration tests cover parallel confirms (§8.3).
+
+Draft sessions can be edited (lock_version increments) and cancelled. Cancelled sessions are kept read-only and consume nothing.
+
+### 6.3 Correcting a confirmed session
+
+Confirmed sessions are never edited or deleted. Correction is done in two steps:
+
+1. **Reverse**: the admin enters a required reason. In one transaction: conditional update `CONFIRMED → REVERSED`, then for every consumption movement insert a `REVERSAL` movement (`reverses_movement_id` unique) returning the qty at its original unit cost (§4.5). Costs and snapshots are kept for history. Reports exclude reversed sessions from totals but list them.
+2. **Re-record** (optional): "Duplicate as new draft" copies the items into a new DRAFT linked through `corrected_by_session_id`. The admin fixes it and confirms normally.
+
+Purchases are corrected the same way: "reverse purchase" posts an outgoing `REVERSAL` at the purchase unit cost. It is only allowed if stock ≥ purchase qty. A WAC that later purchases blended is **not** retroactively recomputed (documented trade-off, D-09).
+
+### 6.4 Double submission of forms
+
+- Mutating forms disable the submit button while pending (`useFormStatus` / RHF `isSubmitting`).
+- Create-type forms (purchases, adjustments, saved calculations, sessions) send a client-generated `idempotency_key` (UUID). A unique constraint makes the second insert fail, and the service then returns the existing record.
+
+## 7. UI, brand and responsive design
+
+### 7.1 Logo
+
+- Source file: `logo.png` (1277×1231, RGBA, circular badge). In M0 it moves to `public/brand/logo.png`. `scripts/generate-icons.ts` (using `sharp`) creates `src/app/icon.png` (512), `src/app/apple-icon.png` (180), `favicon.ico` (16/32/48), a small `public/brand/logo-192.png` and `logo-512.png` (PWA manifest icons), and a compressed `logo-256.webp` for in-app use, because the 1.5 MB original is too heavy for the sidebar.
+- Always render it with `<BrandLogo size="sm|md|lg|xl" priority? />` (`next/image`, `alt="HARU Cookies"`, fixed square aspect ratio). It must not be stretched, cropped, recoloured, have filters applied or be placed on a busy background. When the logo sits beside the visible "HARU Cookies" wordmark, the image uses `alt=""` to avoid repeating the name to screen readers. The component handles this through an `decorative` prop.
+- Where it appears:
+
+| Place | Size |
+|---|---|
+| Login screen (centred above the form) | `xl` (160 px) |
+| Sidebar header (laptop/desktop) and mobile top bar | `sm` (40 px) |
+| Favicon, apple-touch icon, manifest icons | generated |
+| Printable recipe sheet header | `md` (72 px) |
+| 404 / not-found and empty states | `lg` (120 px) |
+| Loading splash (`app/loading.tsx`, `(admin)/loading.tsx`) | `lg`, with a gentle pulse that respects `prefers-reduced-motion` |
+
+### 7.2 Colour tokens (derived from the logo)
+
+Logo colours sampled from the file: blush background `#F9C3CC`, hot pink lettering/ring `#FB2562`, cream bunny `#FBF3EA`, chocolate outline/"COOKIES" `#3A0A0A`, cookie gold `#C8843A`.
+
+Tokens are defined once in `src/app/globals.css` (`:root`, mapped through Tailwind v4 `@theme inline`). Components use **only** token utilities (`bg-primary`, `text-muted-foreground`, …). Hex values appear nowhere else (lint rule in M0: forbid `#[0-9a-f]{3,8}` and `[color:` arbitrary values in `src/**/*.tsx`).
+
+| Token | Value | Use | Contrast (measured) |
+|---|---|---|---|
+| `--background` | `#FFF8F5` | page (warm cream) | — |
+| `--foreground` | `#3B0A0F` | body text (chocolate) | 16.18:1 on background |
+| `--card` / `--popover` | `#FFFFFF` | surfaces | fg 16.99:1 |
+| `--primary` | `#D81B55` | primary buttons, active nav, links on white | white text 4.99:1, as text on bg 4.75:1 |
+| `--primary-hover` | `#C2185B` | hover/pressed | white text 5.87:1 |
+| `--primary-foreground` | `#FFFFFF` | text on primary | — |
+| `--primary-strong` | `#B0124A` | pink text on pink surfaces (badges, selected rows) | 5.76:1 on secondary, 4.52:1 on accent |
+| `--brand` | `#FB2562` | logo pink: **accents only**: large headings (≥ 24 px), decorative hearts, chart series 1, focus ring | 3.61:1 on bg (large text and non-text only; **never** small text, never behind white small text: 3.79:1) |
+| `--secondary` / `--muted` | `#FDE4EA` | secondary buttons, muted panels, table header | fg 14.12:1 |
+| `--muted-foreground` | `#7A4A50` | secondary text, hints | 6.84:1 on bg, 5.97:1 on muted |
+| `--accent` | `#F9C3CC` | logo blush: hover rows, selected nav background, highlights | fg 11.09:1, muted-fg 4.69:1 |
+| `--accent-foreground` | `#3B0A0F` | | |
+| `--border` | `#F0CDD4` | decorative dividers, card outlines | (decorative) |
+| `--input` | `#A8737E` | form control borders | 3.69:1 on bg (≥ 3:1 non-text) |
+| `--ring` | `#FB2562` | focus outline, 2 px + 2 px offset | 3.61:1 on bg |
+| `--destructive` | `#9F2D1F` | delete/reverse buttons (red-brown, clearly different from pink) | white 7.32:1, as text 6.97:1 |
+| `--destructive-foreground` | `#FFFFFF` | | |
+| `--success` / `--success-bg` | `#1B5E20` / `#E3F1E4` | in stock, confirmed | 6.73:1 |
+| `--warning` / `--warning-bg` | `#8A5A00` / `#FBE3B8` | low stock, estimate-only | 4.74:1 |
+| `--cookie` | `#C8843A` | decorative/illustrative only (chart series 2, icons) | 2.93:1, so never used for text |
+
+Light theme only in v1 (D-11). Tokens are named so a dark theme can be added by overriding `:root` values later.
+
+Status is never shown by colour alone. Badges always include text, and an icon where space allows (e.g. "⚠ Low stock", "✓ Confirmed").
+
+### 7.3 Typography
+
+- Headings: **Fredoka** (rounded and friendly, echoes the logo lettering), weights 500–600, via `next/font/google`.
+- Body and numbers: **Nunito**. M0 must confirm that its `tnum` feature works. If not, use **Inter** for numerals/tables. All numeric cells use `tabular-nums` and are right-aligned.
+- Base size 16 px (inputs ≥ 16 px so iOS doesn't zoom). Line height 1.5.
+
+### 7.4 Layout and breakpoints
+
+Tailwind defaults: `sm 640`, `md 768`, `lg 1024`, `xl 1280`, `2xl 1536`. Test widths: **360, 768, 1280, 1920**.
+
+| Range | Navigation | Content |
+|---|---|---|
+| < 768 (mobile) | Top bar (logo + page title + menu button) opens a left **Sheet** drawer. A sticky bottom **quick-action bar** has: Add stock · Calculate · Record bake | Single column, stacked forms, tables rendered as **cards** |
+| 768–1023 (tablet) | Collapsible icon rail, expands on demand | Two-column forms where useful, cards or compact tables |
+| 1024–1535 (laptop) | Persistent sidebar (logo + labels) | Full tables, multi-column forms, dashboard grid |
+| ≥ 1536 (desktop) | Persistent sidebar | `max-w-screen-2xl` content, wider reports, side-by-side panels (e.g. calculator inputs and results) |
+
+Rules:
+
+- No horizontal **page** overflow at any test width. E2E checks `document.documentElement.scrollWidth <= window.innerWidth` on every core page.
+- `<ResponsiveTable>` renders a `<table>` at `md+` and a card list below `md` from the same column definitions. Wide report tables that must stay tabular scroll inside their own `overflow-x-auto` region, with a visible shadow/fade affordance and `tabindex="0"` + `aria-label`.
+- Touch targets ≥ 44×44 px (shadcn defaults are adjusted in M0: `h-11` buttons and inputs).
+- `min-w-0` on flex/grid children so long names wrap instead of overflowing.
+
+### 7.5 Accessibility (WCAG 2.2 AA)
+
+Labelled inputs (`<Label htmlFor>`), errors linked with `aria-describedby` + `aria-invalid`, and an error summary at the top of long forms that receives focus on a failed submit. A visible focus ring (`--ring`). A skip-to-content link. Landmarks (`header`, `nav`, `main`). `aria-live="polite"` for toast and calculator result updates. Dialogs trap focus (Radix). `prefers-reduced-motion` is respected. Page `<title>` follows the pattern "Page · HARU Admin". Axe runs in every e2e page test with zero serious/critical violations.
+
+### 7.6 Printable recipe sheet
+
+`/calculator/[id]/print` (and a temporary-calculation equivalent through query params validated by Zod) is a print-optimized page. It shows the logo header, cookie type and version, cookies × weight, total dough, the ingredient table with display quantity (and the whole-count note for pieces), and an optional cost section (toggle, off by default when sharing). It is A4 and mobile-share friendly and uses `@media print` styles. "Share" uses the Web Share API when available, otherwise copies a plain-text version.
+
+## 8. Testing strategy
+
+### 8.1 Layers
+
+| Layer | Tool | Scope | Runs in |
+|---|---|---|---|
+| Unit | Vitest (`unit` project, node env) | every `*.calc.ts`, `lib/*`, Zod schemas | `pnpm test` |
+| Integration | Vitest (`integration` project) against `haru_test` Postgres | services: transactions, ledger, WAC under locks, idempotency, reversal, authz of actions | `pnpm test:integration` |
+| Component | Vitest + Testing Library (jsdom) | only for non-trivial client logic (e.g. calculator live preview) | `pnpm test` |
+| E2E | Playwright + axe | critical journeys, responsive overflow at 4 widths, a11y | `pnpm test:e2e` |
+
+`pnpm verify` = lint + typecheck + test + test:integration + build. A milestone is not done until `pnpm verify` and `pnpm test:e2e` (for UI work) pass locally and the output has been seen.
+
+Coverage: `*.calc.ts` and `lib/` ≥ 95 % lines and branches (enforced through Vitest thresholds on those globs). Overall coverage is not targeted.
+
+Integration DB: `docker compose` runs Postgres. The test setup runs `prisma migrate deploy` on `haru_test` once per run, and each file truncates all tables (except the migration history) before it starts (`tests/helpers/db.ts`). Tests never touch the dev DB: `tests/helpers/test-database.ts` refuses any database whose name does not end in `_test` (D-17).
+
+### 8.2 Golden examples (write these tests first)
+
+These numbers are checked by hand and must appear literally in tests (`tests/helpers/golden.ts`).
+
+| ID | Scenario | Expected |
+|---|---|---|
+| G-01 | Plan example: base dough 600 g, 12 cookies × 50 g | total 600 g, factor 1.0000 |
+| G-02 | Plan example: base 600 g, 12 × 70 g | total 840 g, factor **1.4000** |
+| G-03 | Egg line 1 piece, factor 1.4, egg WAC Rs. 60.00 | display **1.4**, cost qty **2**, line cost **Rs. 120.00** |
+| G-04 | WAC: stock 500 g @ Rs. 2.00/g; buy 2 × 500 g packs @ Rs. 1,100.00 | stock 1,500 g; total Rs. 2,200.00; new WAC **2.13333333** (stored, 8 dp); value Rs. 3,200.00 |
+| G-05 | Consume 300 g after G-04 | cost **Rs. 640.00**, WAC unchanged, stock 1,200 g |
+| G-06 | Integer egg guard: 3 eggs in base 900 g, scale to 300 g | scaled **1.0000**, cost qty **1** (not 2). And 3 eggs, base 600 g, 10 × 120 g → scaled 6, cost qty **6** (not 7) |
+| G-07 | Oven 90 min @ Rs. 150 = Rs. 225.00, doughs 600 g + 900 g | Rs. **90.00** + Rs. **135.00** |
+| G-08 | Oven Rs. 100.00 split across three equal doughs | **33.3334** + 33.3333 + 33.3333 = 100.0000 (largest remainder, tie → first item) |
+| G-09 | Single type, 45 min | receives all of Rs. 112.50 |
+| G-10 | Dough estimate: flour 300 g, butter 200 g, milk 50 ml @ 1.03 g/ml, 2 eggs @ 50 g | **651.5 g** |
+| G-11 | Session ingredients Rs. 1,000.00 + oven Rs. 225.00, 24 produced, 2 waste | cost/cookie **Rs. 51.04** (51.0416…), saleable 22, cost/saleable Rs. 55.68 |
+| G-12 | Purchase into zero stock with stale WAC 1.80 at Rs. 2.10/g | new WAC **2.10** (stale WAC ignored) |
+| G-13 | Consume more than stock | `INSUFFICIENT_STOCK`, nothing written |
+| G-14 | `formatLKR(1234.5)` / `formatLKR(0.005)` | `Rs. 1,234.50` / `Rs. 0.01` (half-up) |
+| G-15 | Estimate unit cost with no WAC; options 500 g @ Rs. 900 and 1000 g @ Rs. 1,700 | **1.70/g** (cheapest per unit), source `LATEST_PRICE` |
+
+### 8.3 Integration tests that must exist
+
+- Purchase updates stock, WAC and ledger in one transaction. A forced failure after the movement insert leaves no trace.
+- Concurrent purchases on the same ingredient (`Promise.all` × 10) give the same final WAC as running them sequentially.
+- **Double confirmation**: two parallel `confirmSession` calls lead to exactly one CONFIRMED, one `ALREADY_CONFIRMED`, and exactly one set of movements.
+- Confirm with insufficient stock: returns all shortages, session stays DRAFT, no movements.
+- Reversal restores stock and writes linked REVERSAL movements. A second reversal is rejected.
+- Draft/cancelled sessions never create movements.
+- Stock ledger replay: for each ingredient, Σ `qty_delta` = `stock_qty`, and the last `avg_unit_cost_after` = `avg_unit_cost`.
+- Every action rejects an unauthenticated call (table-driven test across exported actions).
+- `stock_movements` UPDATE/DELETE is rejected by the DB trigger.
+- New recipe version on edit. Old version unchanged and still referenced by sessions and calculations.
+
+### 8.4 E2E journeys
+
+Login/logout and redirect when signed out · create ingredient with options + opening stock · record purchase with price change · create cookie type + recipe, then edit to get v2 · temporary and saved calculation + print page · draft multi-type session → confirm → stock decreased → reverse. Each journey runs at 360 and 1280. Every core page gets an overflow + axe check at all four widths.
+
+## 9. Security
+
+- **Authentication**: Better Auth email/password. Public sign-up is disabled (`disableSignUp`). `scripts/create-admin.ts` creates or resets admins from the terminal. Passwords need at least 12 characters and are hashed by Better Auth (scrypt). Sessions are DB-backed with `httpOnly`, `Secure` (prod), `SameSite=Lax` cookies, 7-day expiry with sliding refresh. Sign-in rate limiting is on (DB storage). Disabled users (`disabled_at`) can't sign in, and their sessions are revoked.
+- **Authorization**: `requireAdmin()` (in `lib/auth/guard.ts`, `server-only`) reads the session on the server and redirects/throws if missing. It is called in **every** `actions.ts` function, every route handler, and the `(admin)/layout.tsx` **plus** each page that loads data (layouts don't re-run on every navigation). `proxy.ts` only redirects signed-out users for UX.
+- **Input**: every action uses Zod `safeParse` on `unknown` input. Decimal strings are validated by regex and range before `new Decimal`. Unknown keys are stripped. Costs and totals from the client are ignored and recomputed.
+- **CSRF**: Server Actions accept only POST with an Origin check (Next built-in). Better Auth checks origin on its routes. `serverActions.allowedOrigins` is unset (same-origin only).
+- **SQL**: Prisma query API, and tagged-template `$queryRaw` only for row locks and reports. `$queryRawUnsafe` and `$executeRawUnsafe` are banned by an ESLint rule.
+- **Headers** (`next.config`): `Content-Security-Policy` (self + Next nonce for scripts, `img-src 'self' data: blob:`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/mic/geolocation off), `frame-ancestors 'none'`. Plus `robots: noindex` on every page.
+- **Secrets**: `.env` is never committed and `.env.example` documents the keys (`DATABASE_URL`, `DATABASE_URL_TEST`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`). `env.ts` validates them at startup.
+- **Logging**: structured `console` in v1. Never log passwords, tokens, cookies or full request bodies. Log action name, admin id and error code.
+- **Audit**: `created_by_id` on business rows. The stock ledger is append-only (trigger). Confirm/cancel/reverse record who and when. Reversals require a reason.
+- **Uploads**: cookie images are deferred (M11). When built, they get type sniffing, a size cap and re-encoding through `sharp`.
+- **Backups**: required before production (plan §11) and out of scope for v1 development. M11 delivers a documented `pg_dump`/restore procedure and a tested restore script. Choosing hosting stays out of scope.
+
+## 10. Decision log
+
+| ID | Date | Decision | Reason |
+|---|---|---|---|
+| D-01 | 2026-10-17 | Confirmed baking **deducts whole pieces** (rounded up per item), the same count used for costing. | Owner decision. A partial egg can't be returned to stock, and consumption then matches cost. |
+| D-02 | 2026-10-17 | Each ingredient has `grams_per_unit` (g = 1 fixed, ml default 1, piece required). The dough estimate sums `qty × grams_per_unit`. | Owner decision. Plain summing would count 2 eggs as 2 g and treat ml as g. |
+| D-03 | 2026-10-17 | `cookies_produced = saleable + waste`. Cost/cookie divides by produced (plan §13). Cost/saleable is also shown, for information only. | Owner decision. Matches the plan wording. |
+| D-04 | 2026-10-17 | Several named admins with equal rights. No self sign-up. CLI creates users. | Owner decision. Attributable audit trail. |
+| D-05 | 2026-10-17 | `recipes` table = cookie type identity (plan §9). Every recipe save creates a new immutable version. | The plan names `recipes` as "cookie recipe identities". "Always new version" is simpler and safer than "new version only if used". |
+| D-06 | 2026-10-17 | When stock hits 0 the last WAC is kept for estimates. The next purchase into zero stock sets WAC = purchase unit cost. Estimates fall back to the cheapest latest option price. | The calculator must work when stock is empty, and WAC of zero stock is undefined. |
+| D-07 | 2026-10-17 | Auth via **Better Auth** instead of hand-rolled sessions or Auth.js. | Maintained library with email/password, DB sessions, rate limiting and a Prisma adapter. Hand-rolled auth is a common source of security bugs. Auth.js credentials support is deliberately limited. |
+| D-08 | 2026-10-17 | Concurrency control: `SELECT … FOR UPDATE` on ingredient rows (sorted ids) inside a transaction, a conditional status update for confirmations, and unique idempotency keys on ledger and create forms. | Correct WAC under concurrent writes without serializable-retry complexity. |
+| D-09 | 2026-10-17 | Reversals return stock at the original movement's unit cost. Past WAC is not recomputed retroactively. | Standard perpetual-WAC behaviour, auditable and simple. Small drift is acceptable and visible in the ledger. |
+| D-10 | 2026-10-17 | A session has at most one item per recipe version. Separate oven runs are a future enhancement (plan §7). | Keeps allocation unambiguous. |
+| D-11 | 2026-10-17 | Light theme only in v1. Tokens allow a dark theme later. | Not in the plan. Halves the contrast-verification work. |
+| D-12 | 2026-10-17 | `--primary` is `#D81B55`, not the logo's `#FB2562`. Logo pink is used only for accents, the focus ring and large text. | White on `#FB2562` is 3.79:1 and fails WCAG AA for normal text. `#D81B55` keeps the hue at 4.99:1. |
+| D-13 | 2026-10-17 | Estimated cost = snapshot with estimate unit costs when the draft or saved calculation was last saved. Actual cost = at confirmation with the real WAC + oven. | The plan requires both but doesn't define them. |
+| D-14 | 2026-10-17 | Baking date is a `date` in `Asia/Colombo`. Timestamps are `timestamptz`. | Single-location business. Avoids off-by-one-day reports. |
+| D-15 | 2026-10-18 | Keep Next.js `cacheComponents` + `partialPrefetching` on (the 16.4 scaffold default). Session reads (M1) must sit behind `<Suspense>`, following the bundled guide `node_modules/next/dist/docs/01-app/02-guides/authentication-with-cache-components.md`. | Next says both become the only mode in the next major version. Turning them off now would only mean migrating later. |
+| D-16 | 2026-10-18 | The health check is a CLI (`pnpm health [url]`: env, DB connection, pending migrations, and optionally a running app). There is no public `/api/health` route. | CLAUDE.md requires `requireAdmin()` in every route handler, and hosting is out of scope. Revisit when hosting is chosen (e.g. a minimal liveness route that reveals nothing). |
+| D-17 | 2026-10-18 | The integration setup uses `prisma migrate deploy` plus truncation instead of `migrate reset`. | Never destructive, even if misconfigured. Prisma 7 also blocks `migrate reset` from AI agents without user consent. |
+| D-18 | 2026-10-18 | Versions: TypeScript 6.0 (not 7), Prisma 7.10 (not the 8.0 RC), ESLint 9 (not 10). Prisma 7 uses the `prisma-client` generator (output `src/generated/prisma`, gitignored, generated on `postinstall`), `prisma.config.ts` and the `@prisma/adapter-pg` driver adapter. | typescript-eslint supports TS < 6.1. Better Auth supports Prisma ≤ 7. `eslint-plugin-react` supports ESLint ≤ 9. |
+| D-19 | 2026-10-18 | The shadcn/ui "radix-nova" preset is adapted to our rules: 44 px button and input heights, 16 px input text, token-only colours (no `dark:` variants, no `bg-black`), a solid `destructive` button, and a full-opacity `ring` focus ring. Its `cn` helper comes from the official `cn` package (shadcn-ui/cn) instead of clsx + tailwind-merge. | ARCH §7.2, §7.4, §7.5 and D-11. |
+| D-20 | 2026-10-18 | Tablet (768–1023 px): an icon rail with tooltips, plus an "Expand menu" button that opens the same drawer as on phones. | This is "expands on demand" (§7.4) with one drawer component instead of two navigation implementations. |
+| D-21 | 2026-10-18 | Nunito's `tnum` works. An e2e test checks that `1111111111` and `0000000000` render at equal widths with `tabular-nums`. Inter isn't needed. | §7.3 asked M0 to confirm this. |
+
+## 11. Open questions and risks
+
+Non-blocking. Each has a default that is applied unless the owner says otherwise.
+
+1. **Oven minutes when the oven is shared with non-cookie baking**: v1 assumes all session oven time belongs to the cookies in that session.
+2. **Ingredient categories**: the initial enum is in §5.2. Changing it is a small migration.
+3. **Cookie images**: storage depends on hosting (undecided), so the upload is deferred to M11. The column already exists.
+4. **Expected yield vs produced**: reports show the variance (produced vs `expected_yield × factor`). No business rule depends on it.
+5. **Risk: Prisma `Decimal` serialization.** Passing `Decimal` to client components throws, so query mappers must convert to strings. A lint/test helper in M2 guards this.
+6. **Risk: library version drift.** Next.js, Prisma and Better Auth APIs change. M0 pins exact versions (`package.json` has no ranges) and records them here. Pinned at M0 (2026-10-18), on Node 22 (`.nvmrc`), pnpm 11.10, PostgreSQL 16 (Docker `postgres:16-alpine`):
+   next 16.4.2 · react / react-dom 19.3.1 · typescript 6.0.3 · prisma / @prisma/client / @prisma/adapter-pg 7.10.1 · zod 4.6.7 · tailwindcss 4.3.3 · shadcn 4.22.0 (radix-nova) · radix-ui 1.8.1 · lucide-react 1.58.0 · react-hook-form 7.90.0 · @hookform/resolvers 5.9.1 · vitest 5.0.5 · @playwright/test 1.64.1 · @axe-core/playwright 4.14.0 · eslint 9.39.5 · typescript-eslint 8.71.2 · prettier 3.9.10 · sharp 0.35.5. Better Auth is added in M1.
+7. **Risk: open dev-dependency advisory.** `braces@3.0.3` (GHSA-vfj7-8cjw-p6xm, high, DoS) comes in through `eslint-config-next` and `shadcn`. It's dev-only, and no patched version is published yet. Re-check with `pnpm audit` and add an override once 3.0.4 exists.
+8. **Bundled Next.js docs.** Next 16.4 ships its docs in `node_modules/next/dist/docs/`, and `AGENTS.md` (written by `next dev`) points agents to them. Read them before using a Next API, because several changed in 16.x (`proxy.ts`, `error.tsx` receives `retry` not `reset`, `next/image` `preload` replaces `priority`, `LayoutProps` types from `next typegen`).

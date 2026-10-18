@@ -1,0 +1,379 @@
+# HARU Admin: Implementation Plan
+
+> Status: **approved 2026-10-18. M0 done (uncommitted, awaiting the owner's first commit); the M1 shell is done; M1 auth is next.** See "Progress log" at the end.
+> Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
+>
+> References: business rules → `HARU_Admin_System_Plan.md` (the plan), design → `docs/ARCHITECTURE.md` (ARCH).
+
+Plan §12 development order → milestones:
+
+| Plan step | Milestones |
+|---|---|
+| 1. Schema, auth, responsive layout | M0, M1 |
+| 2. Ingredients, purchases, stock | M2, M3, M4 |
+| 3. Cookie & recipe manager | M5 |
+| 4. Recipe calculator | M6 |
+| 5. Baking + inventory deductions | M7, M8 |
+| 6. Costing reports, validation, testing | M9, M10, M11 |
+| 7. Hosting/deployment | **Out of scope** (decided later) |
+
+Every milestone also needs:
+- **Definition of done (shared):** no TypeScript errors, no lint errors, no `any` without a comment, no hex colours in components, no new axe serious/critical violations, no horizontal overflow at 360/768/1280/1920 on pages touched, `docs/` updated if a decision changed (ARCH §10).
+
+---
+
+## M0: Scaffold, tooling and brand foundation
+
+> **Done 2026-10-18** (uncommitted; record the commit hash here after the first commit). Every acceptance criterion and required test is met, except the "clean clone" criterion, which was simulated by copying the files git would track into an empty folder (no commits exist yet to clone). Details in the progress log.
+
+**Goal:** an empty but fully verified project skeleton. No business features.
+
+Tasks
+- `create-next-app` (App Router, TS, ESLint, Tailwind v4, `src/`, pnpm). Pin exact versions and record them in ARCH §11.
+- `tsconfig`: `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`. Path alias `@/*`.
+- ESLint: `typescript-eslint` strict, plus rules banning `$queryRawUnsafe`/`$executeRawUnsafe`, hex colour literals in `src/**/*.tsx`, Prisma imports outside `queries.ts`/`service.ts`/`lib/db.ts`/`prisma/`/`scripts/`/`tests/`, and `parseFloat`/`Number(` in `*.calc.ts`. Prettier + tailwind plugin.
+- shadcn/ui init. Map tokens from ARCH §7.2 in `globals.css` (`@theme inline`). Set button/input heights to 44 px.
+- Fonts (Fredoka + Nunito). Check that `tabular-nums` works with Nunito and record the result.
+- Move `logo.png` → `public/brand/logo.png`. `scripts/generate-icons.ts` (sharp) creates icon.png, apple-icon.png, favicon.ico, logo-192/512.png and logo-256.webp. `src/components/brand/BrandLogo.tsx`.
+- Docker Compose with Postgres 16 (`haru` + `haru_test` DBs via an init script). Prisma init, `lib/db.ts` singleton, `lib/env.ts` (Zod).
+- Vitest with `unit` and `integration` projects. Playwright with 4 viewport projects + axe helper + `expectNoHorizontalOverflow(page)` helper.
+- `package.json` scripts exactly as listed in `CLAUDE.md` (`dev`, `db:up`, `db:migrate`, `db:seed`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `verify`, plus `icons`).
+- `.env.example`, `.gitignore`, `.nvmrc`, `engines`.
+- Placeholder home page showing `<BrandLogo>` and "HARU Admin" (removed in M1).
+
+Acceptance criteria
+- `pnpm install && pnpm db:up && pnpm verify` succeeds on a clean clone.
+- `pnpm test:e2e` runs at all 4 widths: the placeholder page has no overflow and no axe violations.
+- Favicon and apple-touch icon are served and come from the logo.
+- Adding a hex colour to a `.tsx` file fails `pnpm lint` (checked once by hand, noted in the PR).
+
+Required tests
+- Unit: `BrandLogo` renders `alt="HARU Cookies"` (and `alt=""` when `decorative`).
+- Unit: `env.ts` rejects a missing `DATABASE_URL`.
+- Integration: smoke test connects to `haru_test` and refuses to run against a DB whose name doesn't end in `_test`.
+- E2E: placeholder page overflow + axe at 4 widths.
+
+---
+
+## M1: Authentication, authorization and app shell
+
+> **Partly done 2026-10-18 (pulled forward at the owner's request):** the shell (sidebar, icon rail, top bar + drawer + quick-action bar, skip link), the empty section pages, `not-found.tsx`, `loading.tsx` and `(admin)/error.tsx`. Their e2e tests (keyboard navigation, drawer focus trap and Escape, overflow + axe at 4 widths for the shell and 404) pass. **Still to do:** everything about auth and settings: Better Auth, `requireAdmin()`/`getAdmin()`, `proxy.ts`, `/login`, user menu + sign-out, `requireAdmin()` on every page, `settings` table + seed + page, `lib/action-result.ts`, `admin:create`.
+
+**Goal:** admins can sign in, and every page and action is protected. A responsive shell with navigation exists.
+
+Tasks
+- Better Auth (email/password, `disableSignUp`, Prisma adapter, DB rate limit). Prisma models `User`, auth tables. Migration `init_auth`.
+- `scripts/create-admin.ts` (prompts for name, email and password with no echo; enforces ≥ 12 chars). Pnpm script `admin:create`.
+- `lib/auth/guard.ts`: `requireAdmin()` and `getAdmin()`. `proxy.ts` redirects signed-out users to `/login`.
+- `/login` page: centred `<BrandLogo size="xl">`, email/password form (RHF + Zod), generic error message ("Email or password is incorrect"), loading state.
+- `(admin)/layout.tsx` shell: sidebar (lg+), icon rail (md), top bar + Sheet drawer + bottom quick-action bar (< md), skip link, user menu with sign-out.
+- Empty pages for Dashboard, Inventory, Recipes, Calculator, Baking, Reports and Settings, each calling `requireAdmin()`.
+- `not-found.tsx` and `loading.tsx` with the logo.
+- `settings` table + migration. Seed `oven_rate_lkr_per_hour = 150.0000`. Settings page shows the oven rate, editable (Zod: > 0, ≤ 100000, 2 dp).
+- `lib/action-result.ts`.
+
+Acceptance criteria
+- Signed-out visits to any `(admin)` URL redirect to `/login`. Calling any Server Action without a session returns/throws unauthorized, **even if the proxy is bypassed** (tested by calling the action directly).
+- A wrong password shows a generic error. Repeated failures are rate limited.
+- No sign-up route or form exists.
+- Shell navigation works with keyboard only, and the drawer traps focus and closes on Escape.
+- No overflow or axe violations on login, shell and 404 at 4 widths.
+- The oven rate can be changed. The new value is used by **new** sessions only (verified in M7).
+
+Required tests
+- Integration: `requireAdmin` with no session, a valid session and a disabled user. Every exported action rejects unauthenticated calls (table-driven; the list grows with each milestone).
+- Integration: settings update validates and persists. The audit `updated_by_id` is set.
+- E2E: login → dashboard → logout. Deep link while signed out → login → back to the deep link. Mobile drawer navigation at 360.
+- E2E: overflow + axe for login, shell, 404 at 4 widths.
+
+---
+
+## M2: Domain kernel (pure maths, test-first)
+
+**Goal:** all money, unit and costing maths exists as pure, fully tested functions before any UI uses them.
+
+Tasks
+- `lib/decimal.ts` (config, `parseDecimal(string)` with regex/range, `toDbString`), `lib/money.ts` (`formatLKR`, `roundMoney`), `lib/units.ts` (base units, kg/L input conversion, `formatQty`, `doughGrams`).
+- `features/inventory/stock.calc.ts`: `applyIncoming` (WAC), `applyOutgoing`, `estimateUnitCost` (ARCH §4.3–4.6).
+- `features/recipes/recipe.calc.ts`: `estimatedDough`, `baseDough`, `recipeCost`, `suggestedYield` (§4.7).
+- `features/calculator/scale.calc.ts`: `scaleRecipe` with display/cost qty for pieces and stock warnings (§4.8).
+- `features/baking/session.calc.ts`: `ovenCost`, `allocateOven` (largest remainder), `itemCosts`, `sessionTotals`, `consumptionForItem` (§4.9).
+- `tests/helpers/golden.ts` with every golden example from ARCH §8.2.
+
+Acceptance criteria
+- Every golden example G-01 … G-15 is a passing test whose expected values are written literally.
+- Coverage ≥ 95 % lines/branches on `lib/**` and `**/*.calc.ts`.
+- No `number` arithmetic on money/quantities (lint rule from M0 passes. Review confirms `Decimal` only).
+
+Required tests
+- Unit: golden examples. Property-style tests (Vitest + `fast-check`): oven allocation always sums exactly to the oven cost, WAC lies between the old WAC and the purchase unit cost, scaling by factor 1 returns the original quantities, `cost_qty ≥ display_qty` and `cost_qty − display_qty < 1` for pieces.
+- Unit: `parseDecimal` rejects `"1e5"`, `"NaN"`, `"-0.1"` where non-negative, and > 4 dp where not allowed.
+
+---
+
+## M3: Ingredients and purchase options
+
+**Goal:** manage ingredient definitions and their saved pack sizes.
+
+Tasks
+- Migration `ingredients_and_purchase_options` (ARCH §5.2 + CHECKs).
+- Inventory list (`ResponsiveTable`: name, category, stock, value, low-stock badge with text + icon), search, category filter, show archived.
+- Create/edit ingredient form: name, category, base unit (locked after the first movement), grams per unit (hidden and fixed at 1 for g, default 1 for ml, required for piece with an "e.g. egg ≈ 50 g" hint), low-stock threshold, supplier, notes.
+- Purchase options sub-form: add/edit/archive pack sizes with kg/L input helpers and the latest price.
+- Archive ingredient (no hard delete once referenced).
+- Stock is shown read-only (0 for new ingredients). Opening stock arrives in M4 together with the ledger, because stock never changes without a movement.
+
+Acceptance criteria
+- Duplicate names (case-insensitive) are rejected with a field error.
+- A piece ingredient can't be saved without grams per unit. A g ingredient ignores any submitted value.
+- The base unit can't be changed once movements exist (server-enforced).
+- The list becomes cards at 360 and a table at 1280, with no overflow.
+
+Required tests
+- Unit: Zod schemas (unit-dependent rules, kg→g conversion).
+- Integration: create/update/archive. Uniqueness. Base-unit lock. Unauthenticated rejection.
+- E2E: create "Butter" (g) with 2 options and "Eggs" (piece, 50 g). Edit the threshold. Mobile + desktop.
+
+---
+
+## M4: Purchases, stock ledger, adjustments and waste
+
+**Goal:** accurate stock with weighted-average cost and a full audit ledger.
+
+Tasks
+- Migration `stock_ledger` (`ingredient_purchases`, `stock_movements`, append-only trigger, CHECKs, indexes).
+- `inventory/service.ts`: `recordPurchase`, `recordAdjustment` (in/out with reason), `recordWaste`, `postOpeningStock`, `consumeStock(tx, …)` and `reverseMovements(tx, …)` (exported for baking), `reversePurchase`. All of them lock ingredients, use the M2 calc functions and write snapshots.
+- Purchase form: choose ingredient → saved pack size (or "new size" + "save as option") → packs → price per pack pre-filled from the latest price. If the price differs, an inline "Price changed from Rs. X to Rs. Y" confirmation checkbox is required. Live preview of the new stock and WAC (client calc, server recomputes). Idempotency key.
+- Ingredient detail page: current stock, WAC, value, options, purchase history (price history), movement ledger (paginated, filters by type/date).
+- "Set opening stock" action for ingredients with no movements yet (qty + unit cost → `OPENING` movement).
+- Adjust stock / record waste dialogs (reason required. Positive adjustments ask for a unit cost, default WAC).
+- Low-stock flag on the list.
+
+Acceptance criteria
+- Each stock change writes exactly one movement per ingredient in the same transaction as the `ingredients` update.
+- Golden WAC example G-04/G-05 reproduced end-to-end through the UI.
+- A price change updates `purchase_options.latest_price` only when confirmed. The historical purchase keeps its own price and pack size.
+- Waste/adjust-out beyond stock is rejected with a clear message. Stock never goes negative.
+- Double-clicking "Save purchase" creates one purchase.
+- Ledger replay invariant holds for every ingredient after the test suite.
+
+Required tests
+- Integration: all ARCH §8.3 purchase/ledger tests (transaction rollback, 10 concurrent purchases, trigger blocks UPDATE/DELETE, replay invariant, idempotency key, reverse purchase rules).
+- E2E: record a purchase with a price change at 360 and 1280, see updated stock/WAC and the ledger row, then record waste.
+
+---
+
+## M5: Cookie types and versioned recipes
+
+**Goal:** cookie types with standard recipes, versioning and estimated costs.
+
+Tasks
+- Migration `recipes_and_versions`.
+- Cookie type list (cards with name, current version, cost/cookie, cost source badge).
+- Create/edit cookie type (name, description). Recipe editor: ingredient lines (searchable picker, qty in the base unit with kg/L helpers, whole numbers for pieces), standard raw cookie weight, expected yield (pre-filled with the suggested yield), measured dough weight (optional, "skip: use estimate"), notes.
+- Live panel: estimated dough, base dough used (measured/estimate label), recipe cost, cost per gram, cost per cookie, with a "no price" warning per line.
+- Save = new version. Version history list with read-only view of any version, plus "archive version" (not the current one).
+
+Acceptance criteria
+- Editing any versioned field creates version n+1. Version n is byte-for-byte unchanged.
+- The dough estimate uses `grams_per_unit` (G-10 reproduced in the UI).
+- Without a measured weight, the base dough = estimate, and this is labelled.
+- Fractional piece quantities in a standard recipe are rejected.
+- Archived ingredients can't be added to new versions but remain shown in old ones.
+
+Required tests
+- Unit: recipe Zod schemas.
+- Integration: versioning (edit → new version, old untouched), `current_version_id` update, archive rules, cost uses `estimateUnitCost` with the source.
+- E2E: create "Classic Chocolate Chip" with eggs, then edit to v2, then view v1. Mobile + desktop.
+
+---
+
+## M6: Custom recipe calculator
+
+**Goal:** scale one cookie type to any count and size. Temporary or saved. Never touches stock.
+
+Tasks
+- Calculator page: choose cookie type (+ version, default current), cookies planned, raw weight per cookie, optional expected oven time. Results: total dough, factor, ingredient table (display qty, plus "costed as N" for pieces), total ingredient cost, cost per cookie, cost sources, stock warnings ("short by X").
+- Live preview client-side with the shared calc. "Save calculation" posts the inputs only, and the server recomputes and stores the snapshot (`recipe_calculations` + `ESTIMATED` cost snapshots).
+- Saved calculations list (name, type, date, cookies × weight, cost/cookie) with view, recalculate with current prices, archive.
+- Printable/shareable sheet (ARCH §7.6) with the logo. Cost section optional.
+
+Acceptance criteria
+- G-01/G-02/G-03 reproduced in the UI (840 g, factor 1.4, 1.4 eggs costed as 2).
+- The number of stock movements is unchanged after any calculator use (asserted in tests).
+- A saved calculation keeps its numbers after ingredient prices change. Recalculate shows the new numbers without overwriting the saved one.
+- Server ignores any client-sent totals.
+- The print page fits A4 and is readable on a 360 px phone.
+
+Required tests
+- Integration: save recomputes on the server (tampered totals ignored). Snapshot is immutable. No movements created.
+- E2E: temporary calc → save → reopen → print view. Calculator at 4 widths with overflow + axe.
+
+---
+
+## M7: Baking sessions (drafts)
+
+**Goal:** record multi-type baking sessions as drafts with estimated costs.
+
+Tasks
+- Migration `baking_sessions` (sessions, items, consumption, cost_snapshots + CHECKs).
+- Session list (filters: status, date range) and a draft editor: baking date, oven time (h + min), optional temperature/preheat/notes. Items: cookie type + version (default current), raw weight per cookie, cookies produced, waste. Oven rate snapshot shown read-only.
+- Live preview: per-item dough, ingredient cost, oven share, total, cost per cookie, cost per saleable cookie, plus session totals and stock warnings.
+- Save draft (lock_version, idempotency key on create). Writes `ESTIMATED` snapshots. Cancel draft.
+- "Start from saved calculation" prefills one item.
+
+Acceptance criteria
+- G-07/G-08/G-09/G-11 reproduced in the UI.
+- One cookie type takes 100 % of the oven cost.
+- Draft and cancelled sessions create **zero** stock movements.
+- An oven rate change after the draft was created doesn't change that draft's rate.
+- Waste > produced is rejected. The same recipe version can't be added twice.
+- A stale edit (lock_version mismatch) is rejected with a "reload" message.
+
+Required tests
+- Integration: draft CRUD, cancel, no movements, rate snapshot, lock_version conflict.
+- E2E: two-type session draft at 360 and 1280 with correct allocation shown.
+
+---
+
+## M8: Confirm and reverse baking sessions
+
+**Goal:** transactional, exactly-once stock deduction and auditable correction.
+
+Tasks
+- `baking/service.confirmSession` (ARCH §6.2) using `inventory.consumeStock`. Persist consumption, costs and `ACTUAL` snapshots.
+- Confirm dialog: summary of deductions per ingredient (pieces whole), total cost and cost per cookie. Shortages listed all at once if confirmation fails.
+- Confirmed session view (read-only): estimated vs actual per item, consumption table, ledger links.
+- `reverseSession` with a required reason (destructive styling, text + icon). "Duplicate as new draft" for corrections.
+
+Acceptance criteria
+- Confirmation deducts exactly the computed quantities (eggs whole, D-01) in one transaction, and persists costs matching the M2 calc.
+- Two parallel confirmations → one success, one `ALREADY_CONFIRMED`, one set of movements.
+- Insufficient stock → no writes, session remains a draft, all shortages reported.
+- Reversal restores stock via linked REVERSAL movements. A second reversal is rejected. A confirmed session can't be edited or deleted by any action.
+- Confirmed costs don't change when prices change later.
+
+Required tests
+- Integration: all baking items in ARCH §8.3, plus cost persistence equal to the calc output, plus ledger replay invariant after confirm and reversal.
+- E2E: draft → confirm → ingredient stock decreased → reverse → stock restored → duplicate as draft. At 360 and 1280.
+
+---
+
+## M9: Dashboard
+
+**Goal:** the at-a-glance home screen from plan §3.
+
+Tasks
+- Cards: ingredient count + low-stock alerts (list with links), current stock value (Σ stock × WAC), sessions and cookies produced (this month / all time, excluding reversed), recent sessions, estimated cost per cookie by type (current version, standard weight), quick actions (Add stock, Calculate recipe, Record baking session).
+- Responsive grid: 1 column → 2 → 3/4 columns. Logo empty state for a brand-new install.
+
+Acceptance criteria
+- Every number matches a direct query (integration test). Reversed/cancelled sessions are excluded.
+- Quick actions reachable within one tap on mobile (bottom bar) and on the dashboard.
+- No overflow or axe violations at 4 widths.
+
+Required tests
+- Integration: dashboard query results against seeded fixtures.
+- E2E: dashboard at 4 widths. Quick actions navigate correctly.
+
+---
+
+## M10: Reports
+
+**Goal:** the reports listed in plan §8. Read-only.
+
+Tasks (each with a date-range filter, responsive table/cards, CSV export)
+1. Ingredient cost per recipe (per version).
+2. Cost per cookie by type and raw weight (from confirmed items).
+3. Total cost per baking session (ingredients / oven / total / per cookie).
+4. Oven cost per session and per cookie.
+5. Ingredient consumption and remaining stock.
+6. Production quantities and waste (produced, saleable, waste %, vs expected yield).
+7. Historical costs and price changes (purchase prices per option over time, WAC history from the ledger).
+8. Estimated vs actual production cost (per item and per type, with variance amount and %).
+- Simple accessible charts only where they add value (price history, estimated vs actual), each with a data table alternative.
+
+Acceptance criteria
+- Report totals reconcile with the ledger and session records (integration tests with fixtures).
+- Reversed sessions are excluded from totals but listed with a badge.
+- CSV values use plain decimals (2 dp money, no currency symbol) with header rows.
+- Wide tables scroll inside their own container with a visible affordance. The page itself has no overflow.
+
+Required tests
+- Integration: each report query against a fixed fixture with hand-computed expected values.
+- E2E: open each report at 360 and 1920. Overflow + axe.
+
+---
+
+## M11: Hardening and release readiness (pre-hosting)
+
+**Goal:** close the remaining plan §11 items, short of deployment.
+
+Tasks
+- Security pass: run `/security-review`, check headers/CSP, rate limit, logs for secrets, dependency audit (`pnpm audit`).
+- Accessibility pass: keyboard walkthrough of all journeys, screen reader smoke test (VoiceOver), 200 % zoom and 320 px reflow check.
+- Backup and restore: `scripts/backup.sh` / `restore.sh` (`pg_dump -Fc`), a restore test into a scratch DB, `docs/OPERATIONS.md` with the procedure and the requirement to schedule backups once hosting is chosen.
+- Cookie type images (only if a storage decision is made by then; otherwise leave the column and move this to the backlog).
+- Seed script with realistic sample data for demos.
+
+Acceptance criteria
+- No high/critical issues from the security review or `pnpm audit` left unresolved without a recorded reason.
+- Backup → restore round-trip verified, with the ledger replay invariant holding on the restored DB.
+- All e2e journeys pass at 4 widths. Zero serious/critical axe violations.
+- Plan §12 first-release success criteria demonstrated end-to-end on a phone-sized viewport and a desktop.
+
+Required tests
+- Integration: restore round-trip script test (can be marked slow).
+- Full `pnpm verify` + `pnpm test:e2e`.
+
+---
+
+## Backlog (not scheduled, needs owner approval)
+
+Separate oven runs per session · dark theme · cookie images (if not in M11) · hosting/deployment · products, packaging, orders, payments, expenses, monthly finance (plan §1: future).
+
+---
+
+## Progress log
+
+### 2026-10-18: Foundation (M0 + the M1 shell)
+
+The owner asked for "Milestone 1: project foundation". In this plan that work is **M0**, plus the responsive shell from M1. Authentication was left in M1 so it can be built and reviewed as one security-sensitive milestone. Decisions D-15 to D-21 are in ARCH §10, and pinned versions are in ARCH §11.
+
+**Completed**
+- Next.js 16.4 App Router, TypeScript 6 strict (`noUncheckedIndexedAccess`, `noImplicitOverride`), pnpm 11, Node 22 (`.nvmrc`, `engines`), exact version pins.
+- Tailwind v4 with the ARCH §7.2 tokens in `globals.css`, Fredoka + Nunito. The shadcn/ui radix-nova components are adapted for 44 px targets, token-only colours and visible focus.
+- Logo moved to `public/brand/logo.png`. `pnpm icons` generates favicon.ico (16/32/48), icon.png, apple-icon.png, logo-192/512.png and logo-256.webp (square, contained, never cropped). `<BrandLogo>`, web manifest.
+- Docker Compose Postgres 16 (`haru` + `haru_test`). Prisma 7 (`prisma.config.ts`, driver adapter, generated client on `postinstall`). Baseline migration `20261018010838_init`. `lib/db.ts`, and `lib/env.ts` (Zod: Postgres URL with host and database name; errors name keys, never values) validated at startup in `src/instrumentation.ts`.
+- ESLint (Next + typescript-eslint strict) with project rules that ban: literal colours in `src/**` (hex, arbitrary values, CSS colour functions, Tailwind palette classes), `$queryRawUnsafe`/`$executeRawUnsafe`, Prisma imports outside the allowed files (alias, relative and dynamic `import()`), and `parseFloat`/`parseInt`/`Number` in `*.calc.ts`. Prettier + the Tailwind plugin (`format:check` is part of `verify`).
+- Vitest `unit` (node + jsdom component tests) and `integration` projects. Integration runs `migrate deploy` once, truncates tables before every file, and refuses any database not named `*_test`. Playwright runs 4 viewport projects against a production build, with the `expectNoHorizontalOverflow` and `expectNoAxeViolations` helpers.
+- The app shell and reusable patterns: `AppShell`, `NavList`, `NavDrawer`, `PageHeader`, `ResponsiveTable` (table ≥ 768 px, cards below; focusable, labelled scroll region with a shadow affordance), `EmptyState`, `FormField` (label/hint/error wired with `aria-describedby` + `aria-invalid`), `FormErrorSummary` (takes focus on a failed submit only), `SubmitButton` (pending state). Section placeholder pages, 404, loading splash, error boundary.
+- Health check: `pnpm health [url]` checks the env, DB connection (5 s timeout) and pending migrations, and optionally a running app (D-16).
+- Baseline security headers (nosniff, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, referrer and permissions policies, no `X-Powered-By`) and `noindex` on every page.
+
+**Verification (final run after the last code change)**
+- `pnpm verify` passed: format, lint, typecheck, 84 unit tests, 10 integration tests, build.
+- `pnpm test:e2e`: 103 passed, 53 skipped (viewport-specific checks run only at the widths they apply to), 0 failed.
+- axe: 0 violations at any impact level.
+- `pnpm health`: passed. The hand check that a hex colour in a `.tsx` file fails `pnpm lint` passed.
+
+**Independent QA** (qa-engineer) found no critical or high defects. It reported, and these are now fixed with tests:
+- long unbroken text overflowing in `PageHeader`/`EmptyState`
+- an unlabelled, unfocusable table scroll region
+- `FormErrorSummary` stealing focus on every re-render, plus duplicate IDs
+- the Prisma lint rule missing relative and dynamic imports
+- env accepting URLs with no host or database
+- the phone top-bar logo wrongly marked decorative
+- gaps in the colour lint rule, and the `href="#…"` false positive
+- the health check hanging on an unreachable host
+- `tests/unit` not being collected
+- per-file truncation not wired up
+
+**Remaining issues / notes for M1+**
+1. `braces@3.0.3` advisory (high, dev-only, through eslint-config-next and shadcn). No patched release exists yet. Re-check with `pnpm audit` (ARCH §11.7).
+2. M1 must add `src/lib/auth/**` to the Prisma-import lint allow-list and to the allowed places in CLAUDE.md (Better Auth needs the Prisma client). With `cacheComponents` on, session reads go behind `<Suspense>` (D-15).
+3. A full nonce-based CSP needs `proxy.ts` (M1) and is reviewed in M11. Only `frame-ancestors` is set today.
+4. The loading splash and the error boundary can't be triggered while every page is static, so they are code-reviewed only. They will get e2e coverage once pages load data (M1+).
+5. No commits yet. The "clean clone" check was simulated (tracked-file copy + `pnpm install --frozen-lockfile` + `pnpm verify`, which passed). Repeat it with a real `git clone` after the first commit.
+6. The focus ring on shadcn controls is a 3 px full-opacity `ring` with no offset, not the 2 px + 2 px offset outline from §7.2. It is still clearly visible (3.61:1) and recorded as D-19. Other elements use the 2 px + 2 px outline.
+

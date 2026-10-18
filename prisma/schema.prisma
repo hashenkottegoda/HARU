@@ -1,0 +1,11 @@
+// HARU Admin data model. See docs/ARCHITECTURE.md §5.
+// Tables arrive milestone by milestone (M1: auth + settings).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

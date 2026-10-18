@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * HARU colour tokens, derived from the logo. The values and their measured
+ * contrast ratios are in docs/ARCHITECTURE.md §7.2. This file is the only
+ * place colour values may appear (lint-enforced for .tsx files).
+ * Light theme only in v1 (D-11).
+ */
+:root {
+  --background: #fff8f5;
+  --foreground: #3b0a0f;
+  --card: #ffffff;
+  --card-foreground: #3b0a0f;
+  --popover: #ffffff;
+  --popover-foreground: #3b0a0f;
+  --primary: #d81b55;
+  --primary-hover: #c2185b;
+  --primary-foreground: #ffffff;
+  --primary-strong: #b0124a;
+  --brand: #fb2562;
+  --secondary: #fde4ea;
+  --secondary-foreground: #3b0a0f;
+  --muted: #fde4ea;
+  --muted-foreground: #7a4a50;
+  --accent: #f9c3cc;
+  --accent-foreground: #3b0a0f;
+  --border: #f0cdd4;
+  --input: #a8737e;
+  --ring: #fb2562;
+  --destructive: #9f2d1f;
+  --destructive-foreground: #ffffff;
+  --success: #1b5e20;
+  --success-bg: #e3f1e4;
+  --warning: #8a5a00;
+  --warning-bg: #fbe3b8;
+  --cookie: #c8843a;
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
+  --color-brand: var(--brand);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-cookie: var(--cookie);
+
+  --font-sans: var(--font-nunito);
+  --font-heading: var(--font-fredoka);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/*
+ * Visible affordance for a horizontally scrollable region (ARCHITECTURE §7.4): a soft
+ * shadow appears on the side that has more content. The cover gradients scroll with the
+ * content ("local") and hide the shadows when the region is scrolled to that edge.
+ */
+@utility scroll-shadow-x {
+  background:
+    linear-gradient(to right, var(--card) 30%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--card) 30%, transparent) right / 2.5rem 100% no-repeat local,
+    radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in srgb, var(--foreground) 22%, transparent),
+        transparent
+      )
+      left / 0.875rem 100% no-repeat scroll,
+    radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in srgb, var(--foreground) 22%, transparent),
+        transparent
+      )
+      right / 0.875rem 100% no-repeat scroll;
+  background-color: var(--card);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-base/normal text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading font-semibold text-balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
