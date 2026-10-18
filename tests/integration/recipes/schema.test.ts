@@ -225,6 +225,15 @@ describe("recipe lines", () => {
       prisma.$executeRaw`INSERT INTO recipe_ingredients (id, recipe_version_id, ingredient_id, qty, sort_order)
                          VALUES (${randomUUID()}, ${saved.id}, ${eggs}, 2, 1)`,
     ).rejects.toThrow(/is already saved: its lines can't change/);
+    // Touching the version first (a no-op archive update gives the row a new xmin) doesn't
+    // reopen it: the guard checks the transaction that inserted it (M6 QA D1, D-42).
+    await expect(
+      prisma.$transaction([
+        prisma.$executeRaw`UPDATE recipe_versions SET archived_at = archived_at WHERE id = ${saved.id}`,
+        prisma.$executeRaw`INSERT INTO recipe_ingredients (id, recipe_version_id, ingredient_id, qty, sort_order)
+                           VALUES (${randomUUID()}, ${saved.id}, ${eggs}, 2, 1)`,
+      ]),
+    ).rejects.toThrow(/is already saved: its lines can't change/);
 
     // Separate statements are fine inside the transaction that inserts the version.
     const lines = await prisma.$transaction(async (tx) => {

@@ -41,6 +41,7 @@ model User {
   movementsCreated   StockMovement[]
   recipesCreated     Recipe[]
   versionsCreated    RecipeVersion[]
+  calculationsSaved  RecipeCalculation[]
 
   @@map("users")
 }
@@ -318,27 +319,30 @@ model Recipe {
 
 /// Immutable: a trigger rejects DELETE and any UPDATE other than archived_at.
 model RecipeVersion {
-  id                    String    @id @default(uuid(7))
-  recipeId              String    @map("recipe_id")
-  recipe                Recipe    @relation("RecipeVersions", fields: [recipeId], references: [id], onDelete: Restrict)
-  versionNumber         Int       @map("version_number")
-  standardCookieWeightG Decimal   @map("standard_cookie_weight_g") @db.Decimal(14, 4)
-  expectedYield         Int       @map("expected_yield")
+  id                    String              @id @default(uuid(7))
+  recipeId              String              @map("recipe_id")
+  recipe                Recipe              @relation("RecipeVersions", fields: [recipeId], references: [id], onDelete: Restrict)
+  versionNumber         Int                 @map("version_number")
+  standardCookieWeightG Decimal             @map("standard_cookie_weight_g") @db.Decimal(14, 4)
+  expectedYield         Int                 @map("expected_yield")
   /// Σ qty × grams_per_unit when the version was saved (snapshot, ARCH §4.7).
-  estimatedDoughG       Decimal   @map("estimated_dough_g") @db.Decimal(14, 4)
+  estimatedDoughG       Decimal             @map("estimated_dough_g") @db.Decimal(14, 4)
   /// Null means the estimate is the base dough weight.
-  measuredDoughG        Decimal?  @map("measured_dough_g") @db.Decimal(14, 4)
+  measuredDoughG        Decimal?            @map("measured_dough_g") @db.Decimal(14, 4)
   notes                 String?
   /// Hides the version from pickers. The current version can't be archived (trigger).
-  archivedAt            DateTime? @map("archived_at") @db.Timestamptz(3)
+  archivedAt            DateTime?           @map("archived_at") @db.Timestamptz(3)
   /// Sent by the recipe form; a second submit with the same key returns this version (ARCH §6.4).
-  idempotencyKey        String    @unique @map("idempotency_key")
-  createdById           String    @map("created_by_id")
-  createdBy             User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  idempotencyKey        String              @unique @map("idempotency_key")
+  createdById           String              @map("created_by_id")
+  createdBy             User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The transaction that inserted the row: lines may only be added in it (D-37, D-42).
+  insertedXact          Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()")) @map("inserted_xact")
 
-  currentOf Recipe?            @relation("CurrentVersion")
-  lines     RecipeIngredient[]
+  currentOf    Recipe?             @relation("CurrentVersion")
+  lines        RecipeIngredient[]
+  calculations RecipeCalculation[]
 
   @@unique([recipeId, versionNumber])
   @@map("recipe_versions")
@@ -359,4 +363,74 @@ model RecipeIngredient {
   @@unique([recipeVersionId, ingredientId])
   @@index([ingredientId])
   @@map("recipe_ingredients")
+}
+
+// ---------------------------------------------------------------------------
+// Saved calculations and cost snapshots (M6, ARCH §4.8, §4.10, §4.11)
+// ---------------------------------------------------------------------------
+
+/// A saved calculator result: the inputs and the server-computed snapshot. Only archived_at may
+/// change afterwards (trigger); it is never deleted.
+model RecipeCalculation {
+  id                  String              @id @default(uuid(7))
+  name                String?
+  recipeVersionId     String              @map("recipe_version_id")
+  recipeVersion       RecipeVersion       @relation(fields: [recipeVersionId], references: [id], onDelete: Restrict)
+  cookies             Int
+  cookieWeightG       Decimal             @map("cookie_weight_g") @db.Decimal(14, 4)
+  totalDoughG         Decimal             @map("total_dough_g") @db.Decimal(14, 4)
+  factor              Decimal             @db.Decimal(18, 10)
+  expectedOvenMinutes Int?                @map("expected_oven_minutes")
+  /// Per line as saved: ingredient id and name, unit, display and cost qty, unit cost and source,
+  /// line cost (strings, so no precision is lost).
+  lines               Json
+  ingredientCost      Decimal             @map("ingredient_cost") @db.Decimal(14, 4)
+  costPerCookie       Decimal             @map("cost_per_cookie") @db.Decimal(14, 4)
+  /// Sent by the calculator; a second submit with the same key returns this calculation (§6.4).
+  idempotencyKey      String              @unique @map("idempotency_key")
+  archivedAt          DateTime?           @map("archived_at") @db.Timestamptz(3)
+  createdById         String              @map("created_by_id")
+  createdBy           User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The transaction that inserted the row: snapshots may only be added in it (D-40, D-42).
+  insertedXact        Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()")) @map("inserted_xact")
+
+  costSnapshots CostSnapshot[]
+
+  @@index([archivedAt, createdAt])
+  @@map("recipe_calculations")
+}
+
+enum CostKind {
+  ESTIMATED
+  ACTUAL
+}
+
+/// v1 writes INGREDIENT and OVEN; the rest are reserved so later costs need no schema change.
+enum CostComponent {
+  INGREDIENT
+  OVEN
+  PACKAGING
+  LABEL
+  SEALING
+  DELIVERY
+  PAYMENT_FEE
+  OTHER
+}
+
+/// One cost component of a saved calculation (and, from M7, a baking session or item).
+/// Append-only (trigger). Exactly one parent (CHECK).
+model CostSnapshot {
+  id                  String             @id @default(uuid(7))
+  kind                CostKind
+  component           CostComponent
+  amount              Decimal            @db.Decimal(14, 4)
+  perCookie           Decimal?           @map("per_cookie") @db.Decimal(14, 4)
+  recipeCalculationId String?            @map("recipe_calculation_id")
+  recipeCalculation   RecipeCalculation? @relation(fields: [recipeCalculationId], references: [id], onDelete: Restrict)
+  meta                Json?
+  capturedAt          DateTime           @default(now()) @map("captured_at") @db.Timestamptz(3)
+
+  @@unique([recipeCalculationId, kind, component])
+  @@map("cost_snapshots")
 }
