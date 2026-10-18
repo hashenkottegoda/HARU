@@ -33,4 +33,21 @@ describe("ActionResult helpers", () => {
       age: [expect.any(String)],
     });
   });
+
+  it("keys nested fields by their full path and skips form-level issues", () => {
+    const schema = z.object({
+      lines: z.array(z.object({ qty: z.string().min(1, "Enter a quantity") })),
+    });
+    const nested = schema.safeParse({ lines: [{ qty: "1" }, { qty: "" }] });
+    if (nested.success) throw new Error("expected a failure");
+    expect(validationFailed(nested.error)).toEqual({
+      ok: false,
+      code: "VALIDATION",
+      message: "Check the highlighted fields and try again.",
+      fieldErrors: { "lines.1.qty": ["Enter a quantity"] },
+    });
+    const formLevel = schema.refine(() => false, "Whole form").safeParse({ lines: [] });
+    if (formLevel.success) throw new Error("expected a failure");
+    expect(validationFailed(formLevel.error)).toMatchObject({ fieldErrors: {} });
+  });
 });
