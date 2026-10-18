@@ -1,6 +1,8 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 done 2026-10-18 (QA'd, verified; uncommitted). Next: M6.** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 and M6 done 2026-10-18 (QA'd, verified; checkpoint C1 passed; M6 uncommitted). Next: M7.** See "Progress log" at the end.
+
+> **Testing rule (owner-approved 2026-10-18):** each task runs only the targeted tests for its change (unit, integration, and its own e2e spec when it changes UI). Each milestone ends with `pnpm verify` and one independent QA pass on the milestone's diff. The full e2e suite (`pnpm test:e2e`, 4 widths) runs only at checkpoints: C1 after M6 (passed 2026-10-18), C2 after M8, C3 at M11. One security review at C2.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
 >
 > References: business rules → `HARU_Admin_System_Plan.md` (the plan), design → `docs/ARCHITECTURE.md` (ARCH).
@@ -201,6 +203,11 @@ Required tests
 
 ## M6: Custom recipe calculator
 
+> **Done 2026-10-18.** T6.1 done 2026-10-18: `/calculator` (choose cookie type and unarchived version, default current; cookies and raw weight per cookie, defaulting to the recipe's yield and standard weight; live results with the shared `scaleRecipe`/`stockShortages`: total dough, factor, ingredient table with "costed as N" for pieces, unit and line cost or "No price", ingredient cost, cost per cookie, cost source, "short by X" warnings; the URL keeps type, version, cookies and weight), `calculator/queries.ts` (`getCalculatorData`), `calculator/schemas.ts`, `inventory/queries.stockLevels`; `CostSourceBadge` moved to `src/components/data`. Tests: `calculator/schemas.test.ts`, `tests/integration/calculator/queries.test.ts` (5, incl. no movements), e2e `tests/e2e/calculator.spec.ts` (G-01/G-02/G-03 in the UI, movement count unchanged, reload keeps the numbers; 4 widths, axe + overflow). T6.2 done 2026-10-18: migration `recipe_calculations_and_cost_snapshots` (models `RecipeCalculation`, `CostSnapshot`, enums `CostKind`, `CostComponent`; CHECKs, immutable calculation, append-only snapshots written only with their calculation, D-40); 18 integration tests in `tests/integration/calculator/schema.test.ts`; full integration suite passed (367). T6.3 done 2026-10-18: `saveCalculationSchema` (inputs + optional name + form key only), `calculator/service.saveCalculation` (reads the version through `recipes/queries`, refuses archived versions/types, scales with `scaleRecipe` at today's estimate unit costs, stores the line snapshot as exact strings, rounds only the persisted totals, one ESTIMATED INGREDIENT snapshot with `meta.complete`; replay by key, `FORM_REUSED`, race-safe), `calculator/actions.saveCalculation` (added to the authz table), `SaveCalculationForm` under the results. Tests: `tests/integration/calculator/save.test.ts` (8: G-02/G-03 recomputed, incomplete prices, unchanged after price changes, replay/double submit/FORM_REUSED, archived/unknown, no movements, tampered totals ignored, validation and no session), the e2e journey saves through the UI. T6.4 done 2026-10-18: `/calculator/saved` (newest first: name, cookie type and version, date, cookies × weight, cost per cookie with an incomplete-price marker; "show archived"), `/calculator/[id]` (the snapshot exactly as saved, read-only; "Recalculate with current prices" opens the calculator with the same type, version, cookies and weight, falling back to the current version when that one is archived; archive/restore), `listCalculations`/`getCalculation` (the line snapshot parsed with Zod), `setCalculationArchived` + `archiveCalculation` action (authz table), "Saved calculations" and "View it" links, the scaled-lines table shared by the live and saved views (`ScaledLinesTable`), `/calculator/[id]` ids in `route-ids`. Tests: `tests/integration/calculator/saved.test.ts` (5: G-02/G-03 view unchanged after price changes, incomplete/archived-version flags, list order and archived filter, first archive time kept, action + no session), a second e2e journey (save → view → recalculate → saved list → archive; 4 widths, axe + overflow). T6.5 done 2026-10-18: `/calculator/print?type=&version=&cookies=&weight=[&costs=1]` (temporary sheet recomputed on the server from the Zod-validated URL, `getTemporarySheet`) and `/calculator/[id]/print[?costs=1]` (saved snapshot, `sheetFromCalculation`); `PrintSheet` (logo header, cookie type and version, cookies × weight, total dough, ingredient table with "use N" for pieces, optional cost section, off by default) and `SheetActions` (Print; Share via the Web Share API, else "Copy as text"); "Print or share" links from the calculator and the saved view; the app shell is `print:hidden` and `@page` is A4. Tests: `PrintSheet.test.tsx` (text and cost toggle), `getTemporarySheet` and `sheetFromCalculation` integration tests, e2e print journey (costs off by default and toggled, print media hides the shell, no overflow at A4 width and at 360 px, axe). T6.6 done 2026-10-18: optional "Expected oven time (minutes)" (0–1440, empty = none) in the calculator, URL (`oven`), save, saved view, recalculate link and sheets; costed at the current oven rate with `estimatedTotal` (one type takes all of it), saved as an ESTIMATED OVEN snapshot, `cost_per_cookie` = estimated total per cookie (D-41); `ovenCost` moved to `calculator/scale.calc.ts`. Tests: golden `estimatedTotal` (G-09: 45 min × Rs. 150 = Rs. 112.50; Rs. 463.50 / 12 = Rs. 38.625), schema, sheet text, integration (snapshot components, 0 minutes, empty, FORM_REUSED, unchanged after a rate change, temporary sheet), e2e (oven estimate shown, saved, recalculated). Independent M6 QA (`schemas.qa6.test.ts`: 54 unit, `calculator.qa6.test.ts`: 16 integration, `qa6-calculator.spec.ts`: 8 e2e × 4 widths) confirmed every acceptance criterion and found D1 (high: a no-op archive update reset the parent row's `xmin`, so snapshots, and in M5 recipe lines, could be added later), D2 (medium: a long cookie type name overflowed the calculator at 360/768 px), D3 (low: the saved view could be a cent off the preview, from rounding the 4 dp totals again) and D4 (low: valid extreme inputs crashed the save, silently in the UI). All fixed (migration `insert_transaction_guards` with `inserted_xact`, D-42; wrapping heading; saved money from the exact snapshot; `TOO_LARGE` + an alert on any failed save), plus the archived-type recalculate note. Verified after the fixes: `pnpm verify` (832 unit, 410 integration, build) and checkpoint C1, the full e2e suite (333 passed, 120 viewport skips). Not committed yet.
+>
+> Task slices (each verified with targeted tests; `pnpm verify` + QA at the end of M6, then checkpoint C1):
+> T6.1 ✅ temporary calculator (page, live results, stock warnings; reads only) · T6.2 ✅ schema: `recipe_calculations` + `cost_snapshots` (ESTIMATED, INGREDIENT) with CHECKs and an immutable snapshot · T6.3 ✅ save: inputs only, server recomputes and snapshots, idempotency key, tampered totals ignored, no movements · T6.4 ✅ saved list + view + "recalculate with current prices" (opens the calculator) + archive · T6.5 ✅ print/share sheet (saved and temporary) · T6.6 ✅ optional expected oven time (last, so it can move to the backlog if the owner decides so).
+
 **Goal:** scale one cookie type to any count and size. Temporary or saved. Never touches stock.
 
 Tasks
@@ -293,7 +300,7 @@ Required tests
 
 **Goal:** the reports listed in plan §8. Read-only.
 
-Tasks (each with a date-range filter, responsive table/cards, CSV export)
+Tasks (each with a date-range filter and responsive table/cards; CSV export and charts are in the backlog, owner decision 2026-10-18, D-43)
 1. Ingredient cost per recipe (per version).
 2. Cost per cookie by type and raw weight (from confirmed items).
 3. Total cost per baking session (ingredients / oven / total / per cookie).
@@ -302,12 +309,10 @@ Tasks (each with a date-range filter, responsive table/cards, CSV export)
 6. Production quantities and waste (produced, saleable, waste %, vs expected yield).
 7. Historical costs and price changes (purchase prices per option over time, WAC history from the ledger).
 8. Estimated vs actual production cost (per item and per type, with variance amount and %).
-- Simple accessible charts only where they add value (price history, estimated vs actual), each with a data table alternative.
 
 Acceptance criteria
 - Report totals reconcile with the ledger and session records (integration tests with fixtures).
 - Reversed sessions are excluded from totals but listed with a badge.
-- CSV values use plain decimals (2 dp money, no currency symbol) with header rows.
 - Wide tables scroll inside their own container with a visible affordance. The page itself has no overflow.
 
 Required tests
@@ -324,8 +329,7 @@ Tasks
 - Security pass: run `/security-review`, check headers/CSP, rate limit, logs for secrets, dependency audit (`pnpm audit`).
 - Accessibility pass: keyboard walkthrough of all journeys, screen reader smoke test (VoiceOver), 200 % zoom and 320 px reflow check.
 - Backup and restore: `scripts/backup.sh` / `restore.sh` (`pg_dump -Fc`), a restore test into a scratch DB, `docs/OPERATIONS.md` with the procedure and the requirement to schedule backups once hosting is chosen.
-- Cookie type images (only if a storage decision is made by then; otherwise leave the column and move this to the backlog).
-- Seed script with realistic sample data for demos.
+- Cookie type images (business plan §5, owner decision 2026-10-18, D-43): simple optional upload (JPG/PNG/WebP, ≤ 2 MB, type checked from the file content), stored on local disk in a private folder outside `public/`, served only to signed-in admins, shown on the cookie type list and page; the backup procedure covers the folder. Revisit storage when hosting is chosen.
 
 Acceptance criteria
 - No high/critical issues from the security review or `pnpm audit` left unresolved without a recorded reason.
@@ -341,7 +345,7 @@ Required tests
 
 ## Backlog (not scheduled, needs owner approval)
 
-Separate oven runs per session · dark theme · cookie images (if not in M11) · hosting/deployment · products, packaging, orders, payments, expenses, monthly finance (plan §1: future).
+Separate oven runs per session · dark theme · CSV export of reports · report charts · demo seed data (sample ingredients, recipes and stock; when built, `prisma/seed.ts` must refuse a non-local database host) · hosting/deployment · products, packaging, orders, payments, expenses, monthly finance (plan §1: future).
 
 ---
 
