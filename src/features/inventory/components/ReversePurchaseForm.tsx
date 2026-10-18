@@ -13,7 +13,7 @@ import { useResetOnReturn } from "@/components/forms/use-reset-on-return";
 import { Textarea } from "@/components/ui/textarea";
 import { reversePurchase } from "../actions";
 import { reversePurchaseSchema } from "../schemas";
-import { FormAlert } from "./FormAlert";
+import { FormAlert } from "@/components/forms/FormAlert";
 
 type Values = z.input<typeof reversePurchaseSchema>;
 

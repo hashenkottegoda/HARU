@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BASE_UNITS, BASE_UNIT_LABEL } from "@/lib/units";
 import { createIngredient, updateIngredient } from "../actions";
 import { CATEGORIES, CATEGORY_LABEL, ingredientSchema } from "../schemas";
-import { FormAlert } from "./FormAlert";
+import { FormAlert } from "@/components/forms/FormAlert";
 
 type Values = z.input<typeof ingredientSchema>;
 

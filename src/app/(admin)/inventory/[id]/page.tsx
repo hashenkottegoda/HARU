@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CircleCheck, PackagePlus, Pencil, Scale } from "lucide-react";
+import { Stat } from "@/components/data/Stat";
 import { BackLink } from "@/components/layout/BackLink";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,8 @@ import {
   ArchiveIngredientButton,
   ArchiveOptionButton,
 } from "@/features/inventory/components/ArchiveControls";
-import { ArchivedBadge, LowStockBadge } from "@/features/inventory/components/LowStockBadge";
+import { ArchivedBadge } from "@/components/data/ArchivedBadge";
+import { LowStockBadge } from "@/features/inventory/components/LowStockBadge";
 import { MovementLedger } from "@/features/inventory/components/MovementLedger";
 import { PurchaseHistory } from "@/features/inventory/components/PurchaseHistory";
 import { PurchaseOptionForm } from "@/features/inventory/components/PurchaseOptionForm";
@@ -255,14 +257,5 @@ export default async function IngredientPage({
         />
       </section>
     </>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border bg-card p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-xl font-bold wrap-anywhere tabular-nums">{value}</dd>
-    </div>
   );
 }

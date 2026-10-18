@@ -5,7 +5,8 @@ import { formatLKR } from "@/lib/money";
 import { formatQty, formatUnitCost } from "@/lib/units";
 import type { IngredientRow } from "../queries";
 import { CATEGORY_LABEL } from "../schemas";
-import { ArchivedBadge, LowStockBadge } from "./LowStockBadge";
+import { ArchivedBadge } from "@/components/data/ArchivedBadge";
+import { LowStockBadge } from "./LowStockBadge";
 
 const columns: Column<IngredientRow>[] = [
   {

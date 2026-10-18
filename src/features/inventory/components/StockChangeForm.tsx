@@ -32,7 +32,7 @@ import {
   type StockChangeKind,
 } from "../schemas";
 import { applyIncoming, applyOutgoing } from "../stock.calc";
-import { FormAlert } from "./FormAlert";
+import { FormAlert } from "@/components/forms/FormAlert";
 
 type Values = z.input<typeof stockChangeSchema>;
 

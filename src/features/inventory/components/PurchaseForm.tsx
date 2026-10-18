@@ -28,7 +28,7 @@ import { recordPurchase } from "../actions";
 import type { PurchaseFormIngredient } from "../queries";
 import { MAX_PACKS, baseQtyFromInput, recordPurchaseSchema, toInputMoney } from "../schemas";
 import { applyIncoming, purchaseTotals } from "../stock.calc";
-import { FormAlert } from "./FormAlert";
+import { FormAlert } from "@/components/forms/FormAlert";
 
 type Values = z.input<typeof recordPurchaseSchema>;
 

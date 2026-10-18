@@ -1,7 +1,7 @@
 "use client";
 
 import { archiveIngredient, archivePurchaseOption } from "../actions";
-import { ArchiveButton } from "./ArchiveButton";
+import { ArchiveButton } from "@/components/forms/ArchiveButton";
 
 export function ArchiveIngredientButton(props: {
   ingredientId: string;

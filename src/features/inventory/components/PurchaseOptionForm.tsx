@@ -14,7 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { INPUT_UNITS, INPUT_UNIT_LABEL, type BaseUnit, type InputUnit } from "@/lib/units";
 import { addPurchaseOption, updatePurchaseOption } from "../actions";
 import { addPurchaseOptionSchema, toInputMoney } from "../schemas";
-import { FormAlert } from "./FormAlert";
+import { FormAlert } from "@/components/forms/FormAlert";
 
 // The id fields aren't typed by the user; the form validates the rest.
 const formSchema = addPurchaseOptionSchema;
