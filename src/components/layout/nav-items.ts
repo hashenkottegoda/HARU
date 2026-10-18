@@ -24,7 +24,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 // Sticky bottom bar on phones (ARCHITECTURE §7.4).
 export const QUICK_ACTIONS: readonly NavItem[] = [
-  { href: "/inventory", label: "Add stock", icon: PackagePlus },
+  { href: "/inventory/purchases/new", label: "Add stock", icon: PackagePlus },
   { href: "/calculator", label: "Calculate", icon: Calculator },
   { href: "/baking", label: "Record bake", icon: CookingPot },
 ];

@@ -91,8 +91,9 @@ test("phone quick actions reach their sections in one tap", async ({ page }) => 
   const bar = page.getByRole("navigation", { name: "Quick actions" });
   await bar.getByRole("link", { name: "Record bake" }).click();
   await expect(page).toHaveURL("/baking");
+  // "Add stock" opens the purchase form (M4); it was the inventory list until then.
   await bar.getByRole("link", { name: "Add stock" }).click();
-  await expect(page).toHaveURL("/inventory");
+  await expect(page).toHaveURL("/inventory/purchases/new");
   await bar.getByRole("link", { name: "Calculate" }).click();
   await expect(page).toHaveURL("/calculator");
 });
