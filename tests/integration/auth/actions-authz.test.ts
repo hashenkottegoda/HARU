@@ -54,6 +54,15 @@ describe("every Server Action requires an admin", () => {
     ]) {
       expect(ids).toContain(`inventory/actions.ts → ${name}`);
     }
+    for (const name of [
+      "createCookieType",
+      "saveRecipeVersion",
+      "updateCookieType",
+      "archiveCookieType",
+      "archiveRecipeVersion",
+    ]) {
+      expect(ids).toContain(`recipes/actions.ts → ${name}`);
+    }
   });
 
   it.each(actions)("$id redirects to /login without a session", async ({ fn }) => {

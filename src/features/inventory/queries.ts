@@ -386,3 +386,67 @@ export async function listPurchaseFormIngredients(): Promise<PurchaseFormIngredi
     })),
   }));
 }
+
+export type UnitCostEstimate = { value: Decimal | null; source: UnitCostSource };
+
+/**
+ * The estimate unit cost of each ingredient (§4.6), for recipe and calculator costs. Server
+ * use only: the values are unrounded Decimals, so callers round once, at the end.
+ */
+export async function estimateUnitCosts(
+  ingredientIds: readonly string[],
+): Promise<Map<string, UnitCostEstimate>> {
+  const rows = await db.ingredient.findMany({
+    where: { id: { in: [...new Set(ingredientIds)] } },
+    select: {
+      id: true,
+      avgUnitCost: true,
+      purchaseOptions: {
+        where: { archivedAt: null },
+        select: { packSize: true, latestPrice: true },
+      },
+    },
+  });
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      estimateUnitCost({
+        avgUnitCost: row.avgUnitCost && dec(row.avgUnitCost),
+        options: row.purchaseOptions.map((option) => ({
+          packSize: dec(option.packSize),
+          latestPrice: option.latestPrice && dec(option.latestPrice),
+        })),
+      }),
+    ]),
+  );
+}
+
+export type RecipeFormIngredient = {
+  id: string;
+  name: string;
+  baseUnit: BaseUnit;
+  gramsPerUnit: string;
+  unitCost: string | null;
+  costSource: UnitCostSource;
+};
+
+/** Active ingredients for the recipe editor's picker and live cost panel. */
+export async function listRecipeFormIngredients(): Promise<RecipeFormIngredient[]> {
+  const rows = await db.ingredient.findMany({
+    where: { archivedAt: null },
+    orderBy: { nameKey: "asc" },
+    select: { id: true, name: true, baseUnit: true, gramsPerUnit: true },
+  });
+  const costs = await estimateUnitCosts(rows.map((row) => row.id));
+  return rows.map((row) => {
+    const cost = costs.get(row.id);
+    return {
+      id: row.id,
+      name: row.name,
+      baseUnit: row.baseUnit,
+      gramsPerUnit: str(row.gramsPerUnit),
+      unitCost: cost?.value ? toDbString(cost.value, SCALE.unitCost) : null,
+      costSource: cost?.source ?? "NONE",
+    };
+  });
+}

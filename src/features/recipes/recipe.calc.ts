@@ -1,6 +1,7 @@
 // Recipe dough weight and cost (ARCHITECTURE §4.7). Pure: no I/O, no Prisma.
 import { Decimal, type Decimal as DecimalValue } from "@/lib/decimal";
 import { doughGrams } from "@/lib/units";
+import type { UnitCostSource } from "@/features/inventory/stock.calc";
 
 export type DoughLine = { qty: DecimalValue; gramsPerUnit: DecimalValue };
 export type CostedLine = { qty: DecimalValue; unitCost: DecimalValue | null };
@@ -57,4 +58,13 @@ export function suggestedYield(input: {
   standardCookieWeightG: DecimalValue;
 }): number {
   return input.baseDoughG.div(input.standardCookieWeightG).floor().toNumber();
+}
+
+/**
+ * The cost source for a whole recipe: its weakest line's (§4.6). `NONE` if any line has no
+ * price, else `LATEST_PRICE` if any line is priced from a pack size, else `WAC`.
+ */
+export function recipeCostSource(sources: readonly UnitCostSource[]): UnitCostSource {
+  if (sources.includes("NONE")) return "NONE";
+  return sources.includes("LATEST_PRICE") ? "LATEST_PRICE" : "WAC";
 }

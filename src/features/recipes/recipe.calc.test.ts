@@ -6,6 +6,7 @@ import {
   costPerCookie,
   estimatedDough,
   recipeCost,
+  recipeCostSource,
   suggestedYield,
 } from "./recipe.calc";
 
@@ -63,5 +64,16 @@ describe("costPerCookie and suggestedYield", () => {
   it("suggests floor(base dough / cookie weight)", () => {
     expect(suggestedYield({ baseDoughG: d("651.5"), standardCookieWeightG: d("50") })).toBe(13);
     expect(suggestedYield({ baseDoughG: d("600"), standardCookieWeightG: d("50") })).toBe(12);
+  });
+});
+
+describe("recipeCostSource", () => {
+  it.each([
+    [["WAC", "WAC"], "WAC"],
+    [["WAC", "LATEST_PRICE"], "LATEST_PRICE"],
+    [["LATEST_PRICE", "NONE", "WAC"], "NONE"],
+    [[], "WAC"],
+  ] as const)("%j → %s", (sources, expected) => {
+    expect(recipeCostSource(sources)).toBe(expected);
   });
 });
