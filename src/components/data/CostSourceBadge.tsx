@@ -1,14 +1,16 @@
 import { TriangleAlert } from "lucide-react";
-import type { UnitCostSource } from "@/features/inventory/stock.calc";
 
-const SOURCE_LABEL: Record<UnitCostSource, string> = {
+/** Where an estimate unit cost comes from (ARCH §4.6); the same values as `UnitCostSource`. */
+export type CostSource = "WAC" | "LATEST_PRICE" | "NONE";
+
+const SOURCE_LABEL: Record<CostSource, string> = {
   WAC: "Stock cost",
   LATEST_PRICE: "Latest pack price",
   NONE: "Missing prices",
 };
 
-/** Where a recipe's cost comes from (§4.6, D-39). Icon and text, never colour alone. */
-export function CostSourceBadge({ source }: { source: UnitCostSource }) {
+/** Where a cost comes from (§4.6, D-39). Icon and text, never colour alone. */
+export function CostSourceBadge({ source }: { source: CostSource }) {
   if (source === "NONE") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-warning-bg px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-warning">

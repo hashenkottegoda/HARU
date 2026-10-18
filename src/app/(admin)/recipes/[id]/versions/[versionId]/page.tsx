@@ -5,7 +5,7 @@ import { Stat } from "@/components/data/Stat";
 import { BackLink } from "@/components/layout/BackLink";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ArchiveVersionButton } from "@/features/recipes/components/ArchiveVersionButton";
-import { CostSourceBadge } from "@/features/recipes/components/CostSource";
+import { CostSourceBadge } from "@/components/data/CostSourceBadge";
 import { RecipeLines } from "@/features/recipes/components/RecipeLines";
 import { CurrentBadge } from "@/features/recipes/components/VersionHistory";
 import { getRecipeVersion } from "@/features/recipes/queries";

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArchivedBadge } from "@/components/data/ArchivedBadge";
 import { formatLKR } from "@/lib/money";
 import type { CookieTypeRow } from "../queries";
-import { CostSourceBadge } from "./CostSource";
+import { CostSourceBadge } from "@/components/data/CostSourceBadge";
 
 /** The cookie type cards: name, current version, cost per cookie and its source. */
 export function CookieTypeList({ rows, empty }: { rows: CookieTypeRow[]; empty: ReactNode }) {

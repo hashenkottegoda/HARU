@@ -16,7 +16,7 @@ import {
   recipeCost,
   recipeCostSource,
 } from "../recipe.calc";
-import { CostSourceBadge } from "./CostSource";
+import { CostSourceBadge } from "@/components/data/CostSourceBadge";
 
 export type EditorIngredient = {
   id: string;

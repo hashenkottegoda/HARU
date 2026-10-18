@@ -8,7 +8,7 @@ import { BackLink } from "@/components/layout/BackLink";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ArchiveCookieTypeButton } from "@/features/recipes/components/ArchiveCookieTypeButton";
-import { CostSourceBadge } from "@/features/recipes/components/CostSource";
+import { CostSourceBadge } from "@/components/data/CostSourceBadge";
 import { VersionHistory } from "@/features/recipes/components/VersionHistory";
 import { getCookieType, getRecipeVersion } from "@/features/recipes/queries";
 import { recipeIdSchema } from "@/features/recipes/schemas";
