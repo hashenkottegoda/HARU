@@ -87,6 +87,13 @@ export async function updateIngredient(
             const message = "The base unit can't change once stock has been recorded.";
             throw new DomainError("BASE_UNIT_LOCKED", message, { baseUnit: [message] });
           }
+          // Recipe lines are in the base unit too (D-37). Recipes save under a share lock on
+          // these rows (lockIngredientsForRecipe), so this count can't miss one being saved.
+          const recipeLines = await tx.recipeIngredient.count({ where: { ingredientId } });
+          if (recipeLines > 0) {
+            const message = "The base unit can't change once a recipe uses this ingredient.";
+            throw new DomainError("BASE_UNIT_LOCKED", message, { baseUnit: [message] });
+          }
           const options = await tx.purchaseOption.count({
             where: { ingredientId, archivedAt: null },
           });
@@ -270,6 +277,48 @@ async function lockIngredients(tx: Tx, ids: readonly string[]): Promise<LockedIn
     baseUnit: row.base_unit,
     stockQty: dec(row.stock_qty),
     avgUnitCost: row.avg_unit_cost === null ? null : dec(row.avg_unit_cost),
+    archived: row.archived,
+  }));
+}
+
+export type RecipeIngredientState = {
+  id: string;
+  name: string;
+  baseUnit: BaseUnit;
+  gramsPerUnit: DecimalValue;
+  archived: boolean;
+};
+
+/**
+ * For recipes/service.ts: locks ingredient rows FOR SHARE, in id order, inside the caller's
+ * transaction while it saves recipe lines. A base-unit change or archive waits until the
+ * recipe is saved, so lines are always checked against the unit they are stored in (D-37).
+ */
+export async function lockIngredientsForRecipe(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<RecipeIngredientState[]> {
+  const unique = [...new Set(ids)];
+  const rows = await tx.$queryRaw<
+    {
+      id: string;
+      name: string;
+      base_unit: BaseUnit;
+      grams_per_unit: string;
+      archived: boolean;
+    }[]
+  >`
+    SELECT id, name, base_unit::text AS base_unit, grams_per_unit::text AS grams_per_unit,
+           archived_at IS NOT NULL AS archived
+      FROM ingredients
+     WHERE id = ANY(${unique}::text[])
+     ORDER BY id COLLATE "C"
+       FOR SHARE`;
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    baseUnit: row.base_unit,
+    gramsPerUnit: dec(row.grams_per_unit),
     archived: row.archived,
   }));
 }

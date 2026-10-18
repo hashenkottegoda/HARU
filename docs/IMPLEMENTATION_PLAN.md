@@ -1,6 +1,6 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (verified; not yet committed). M5 is next.** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 in progress: T5.1 (schema) done.** See "Progress log" at the end.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
 >
 > References: business rules → `HARU_Admin_System_Plan.md` (the plan), design → `docs/ARCHITECTURE.md` (ARCH).
@@ -90,7 +90,7 @@ Required tests
 
 ## M2: Domain kernel (pure maths, test-first)
 
-> **Done 2026-10-18 (verified, uncommitted).** All golden examples G-01…G-15 pass with literal values. Coverage of `lib/**` and `**/*.calc.ts`: 100 % lines, 97.68 % branches (thresholds enforced in `pnpm test`, D-32). The recipe, scaling and baking calc functions exist as pure functions only; their features start in M5–M8.
+> **Done 2026-10-18, commit `71ba7e6`.** All golden examples G-01…G-15 pass with literal values. Coverage of `lib/**` and `**/*.calc.ts`: 100 % lines, 97.68 % branches (thresholds enforced in `pnpm test`, D-32). The recipe, scaling and baking calc functions exist as pure functions only; their features start in M5–M8.
 
 **Goal:** all money, unit and costing maths exists as pure, fully tested functions before any UI uses them.
 
@@ -115,7 +115,7 @@ Required tests
 
 ## M3: Ingredients and purchase options
 
-> **Done 2026-10-18 (verified, uncommitted), together with M4.** The base-unit lock needs the M4 ledger, so both milestones were built and verified together, each with its own migration. Deviations: D-31 (name key), D-34 (extra inventory rules), D-35 (404s).
+> **Done 2026-10-18 (commits `b0f2ee4`…`512f575`), together with M4.** The base-unit lock needs the M4 ledger, so both milestones were built and verified together, each with its own migration. Deviations: D-31 (name key), D-34 (extra inventory rules), D-35 (404s).
 
 **Goal:** manage ingredient definitions and their saved pack sizes.
 
@@ -142,7 +142,7 @@ Required tests
 
 ## M4: Purchases, stock ledger, adjustments and waste
 
-> **Done 2026-10-18 (verified, uncommitted).** Adjustments, waste and opening stock are one page, not dialogs (D-34). Costs for incoming stock are entered per kg / L / piece (D-33). `consumeStock` and `reverseMovements` exist for M8 and are integration-tested.
+> **Done 2026-10-18 (commits `b0f2ee4`…`512f575`).** Adjustments, waste and opening stock are one page, not dialogs (D-34). Costs for incoming stock are entered per kg / L / piece (D-33). `consumeStock` and `reverseMovements` exist for M8 and are integration-tested.
 
 **Goal:** accurate stock with weighted-average cost and a full audit ledger.
 
@@ -170,6 +170,11 @@ Required tests
 ---
 
 ## M5: Cookie types and versioned recipes
+
+> **In progress.** T5.1 schema done 2026-10-18: migration `recipes_and_versions` with CHECKs and immutability triggers (D-37), 18 integration tests in `tests/integration/recipes/schema.test.ts`. T5.2 done 2026-10-18: `recipes/schemas.ts`, `recipes/service.ts` (`createCookieType`, `saveRecipeVersion`), migration `recipe_version_idempotency_key` (D-38), the recipe base-unit lock in `inventory/service.updateIngredient`; tests `schemas.test.ts` (18) and `tests/integration/recipes/versions.test.ts` (17). Independent QA of T5.1 + T5.2 (`*.qa5.test.ts`: 67 unit, 29 integration) found D1 (medium: lines could be added to a saved version), D2 (a key from another form answered with that form's result), D3 (a base dough weight of 0 could be saved) and D4 (the DB unit lock could be raced when bypassing the service). All fixed with tests (migration `recipe_integrity_fixes`, `FORM_REUSED`, `NO_DOUGH_WEIGHT`). T5.1's line tests now save lines with their version, and its "estimate 0 without a measured weight" test now expects a rejection. Verified with `pnpm verify` (716 unit, 296 integration, build). Uncommitted. Next: T5.3, which must lock the cookie-type row when archiving a version (QA observation).
+>
+> Task slices (each verified with targeted tests; `pnpm verify` + QA at the end of M5):
+> T5.1 schema ✅ · T5.2 ✅ Zod schemas + `createCookieType` / `saveRecipeVersion` (n+1, recipe row lock, whole pieces, no archived ingredients, `estimated_dough_g` snapshot; inventory's base-unit check also refuses ingredients used by recipes) · T5.3 rename/describe, archive version (not current), archive cookie type · T5.4 queries (cost/cookie + source, strings) + actions + authz table · T5.5 list + create/edit pages · T5.6 recipe editor lines · T5.7 live cost panel (G-10) · T5.8 version history, view, archive + e2e journey.
 
 **Goal:** cookie types with standard recipes, versioning and estimated costs.
 
