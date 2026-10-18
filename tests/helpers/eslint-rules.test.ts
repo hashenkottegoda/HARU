@@ -11,9 +11,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 const root = path.resolve(import.meta.dirname, "../..");
 let eslint: ESLint;
 
-beforeAll(() => {
+// Loading the config cold takes seconds; do it in the hook (long timeout), not the first test.
+beforeAll(async () => {
   eslint = new ESLint({ cwd: root });
-});
+  await eslint.lintText("export {};\n", { filePath: path.join(root, "src/warm-up.ts") });
+}, 60_000);
 
 async function errors(file: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath: path.join(root, file) });

@@ -16,27 +16,69 @@ const colourMessage =
   "Use a colour token from globals.css (e.g. bg-primary), not a literal colour. See ARCHITECTURE §7.2.";
 // In-page links such as href="#add" look like hex colours; they are allowed.
 const notHref = ":not(JSXAttribute[name.name='href'] > Literal)";
-const colourRules = [HEX, ARBITRARY_COLOUR, CSS_COLOUR_FUNCTION, PALETTE].flatMap((pattern) => [
-  { selector: `Literal[value=${pattern}]${notHref}`, message: colourMessage },
-  { selector: `TemplateElement[value.raw=${pattern}]`, message: colourMessage },
-]);
+// CSS named colours (red, white…). Cookie names such as "Chocolate" are fine as text, so names
+// are only flagged in colour positions: arbitrary Tailwind values, colour attributes and style keys.
+const NAMED =
+  "lightgoldenrodyellow|mediumspringgreen|mediumaquamarine|mediumslateblue|mediumturquoise|mediumvioletred|blanchedalmond|cornflowerblue|darkolivegreen|lightslategray|lightslategrey|lightsteelblue|mediumseagreen|darkgoldenrod|darkslateblue|darkslategray|darkslategrey|darkturquoise|lavenderblush|lightseagreen|palegoldenrod|paleturquoise|palevioletred|rebeccapurple|antiquewhite|darkseagreen|lemonchiffon|lightskyblue|mediumorchid|mediumpurple|midnightblue|darkmagenta|deepskyblue|floralwhite|forestgreen|greenyellow|lightsalmon|lightyellow|navajowhite|saddlebrown|springgreen|yellowgreen|aquamarine|blueviolet|chartreuse|darkorange|darkorchid|darksalmon|darkviolet|dodgerblue|ghostwhite|lightcoral|lightgreen|mediumblue|papayawhip|powderblue|sandybrown|whitesmoke|aliceblue|burlywood|cadetblue|chocolate|darkgreen|darkkhaki|firebrick|gainsboro|goldenrod|indianred|lawngreen|lightblue|lightcyan|lightgray|lightgrey|lightpink|limegreen|mintcream|mistyrose|olivedrab|orangered|palegreen|peachpuff|rosybrown|royalblue|slateblue|slategray|slategrey|steelblue|turquoise|cornsilk|darkblue|darkcyan|darkgray|darkgrey|deeppink|honeydew|lavender|moccasin|seagreen|seashell|crimson|darkred|dimgray|dimgrey|fuchsia|hotpink|magenta|oldlace|skyblue|thistle|bisque|indigo|maroon|orange|orchid|purple|salmon|sienna|silver|tomato|violet|yellow|azure|beige|black|brown|coral|green|ivory|khaki|linen|olive|wheat|white|aqua|blue|cyan|gold|gray|grey|lime|navy|peru|pink|plum|snow|teal|red|tan";
+const ARBITRARY_NAMED_COLOUR = `/\\[(?:color:)?(?:${NAMED})\\]/i`;
+const NAMED_COLOUR_VALUE = `/(?:^|\\s)(?:${NAMED})(?:$|\\s)/i`;
+const COLOUR_ATTRIBUTE = "/^(?:fill|stroke|color|stopColor|floodColor|lightingColor)$/";
+const COLOUR_STYLE_KEY =
+  "/(?:[cC]olor$|^(?:fill|stroke|background|border|outline|boxShadow|textShadow|textDecoration)$)/";
+const colourRules = [
+  ...[HEX, ARBITRARY_COLOUR, CSS_COLOUR_FUNCTION, PALETTE, ARBITRARY_NAMED_COLOUR].flatMap(
+    (pattern) => [
+      { selector: `Literal[value=${pattern}]${notHref}`, message: colourMessage },
+      { selector: `TemplateElement[value.raw=${pattern}]`, message: colourMessage },
+    ],
+  ),
+  {
+    selector: `JSXAttribute[name.name=${COLOUR_ATTRIBUTE}] > Literal[value=${NAMED_COLOUR_VALUE}]`,
+    message: colourMessage,
+  },
+  {
+    selector: `Property[key.name=${COLOUR_STYLE_KEY}] > Literal[value=${NAMED_COLOUR_VALUE}]`,
+    message: colourMessage,
+  },
+];
 
 // Prisma is used only in queries.ts / service.ts and a few infrastructure folders (CLAUDE.md).
 const prismaMessage =
   "Prisma is only used in features/*/queries.ts, features/*/service.ts, lib/db.ts, prisma/, scripts/ and tests/.";
-const PRISMA_MODULE = "/(?:^@prisma\\/|generated\\/prisma|(?:^@\\/|\\/)lib\\/db$)/";
+const PRISMA_MODULE = "/(?:^@prisma\\/|generated\\/prisma|(?:^@\\/|\\/)lib\\/db$|^\\.\\.?\\/db$)/";
 const prismaImports = {
   patterns: [
     {
-      group: ["@prisma/*", "**/generated/prisma", "**/generated/prisma/*", "@/lib/db", "**/lib/db"],
+      group: [
+        "@prisma/*",
+        "**/generated/prisma",
+        "**/generated/prisma/*",
+        "@/lib/db",
+        "**/lib/db",
+        "./db",
+        "../db",
+      ],
       message: prismaMessage,
     },
   ],
 };
-const prismaDynamicImport = {
-  selector: `ImportExpression[source.value=${PRISMA_MODULE}]`,
-  message: prismaMessage,
-};
+const prismaDynamicImports = [
+  { selector: `ImportExpression[source.value=${PRISMA_MODULE}]`, message: prismaMessage },
+  {
+    selector: `ImportExpression > TemplateLiteral > TemplateElement[value.raw=${PRISMA_MODULE}]`,
+    message: prismaMessage,
+  },
+];
+
+// Raw SQL only as a tagged template, so Prisma parameterises every value (CLAUDE.md "Security
+// rules"). Prisma.raw() splices an unescaped string in, which is $queryRawUnsafe by another name.
+const rawSqlMessage = "Use $queryRaw/$executeRaw only as a tagged template: db.$queryRaw`…`.";
+const rawSqlCalls = [
+  {
+    selector: "CallExpression[callee.property.name=/^\\$(?:queryRaw|executeRaw)$/]",
+    message: rawSqlMessage,
+  },
+];
 
 export default defineConfig([
   ...nextVitals,
@@ -58,7 +100,13 @@ export default defineConfig([
         "error",
         { property: "$queryRawUnsafe", message: "Use the tagged-template $queryRaw instead." },
         { property: "$executeRawUnsafe", message: "Use the tagged-template $executeRaw instead." },
+        {
+          object: "Prisma",
+          property: "raw",
+          message: "Prisma.raw() is not escaped. Pass values through the tagged template.",
+        },
       ],
+      "no-restricted-syntax": ["error", ...rawSqlCalls],
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
@@ -76,7 +124,8 @@ export default defineConfig([
     ],
     rules: {
       "no-restricted-imports": ["error", prismaImports],
-      "no-restricted-syntax": ["error", ...colourRules, prismaDynamicImport],
+      // Repeats rawSqlCalls: a later no-restricted-syntax replaces the earlier one.
+      "no-restricted-syntax": ["error", ...colourRules, ...prismaDynamicImports, ...rawSqlCalls],
     },
   },
   {

@@ -1,6 +1,6 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (uncommitted, awaiting the owner's first commit); the M1 shell is done; M1 auth is next.** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, independently re-verified 2026-10-18); the M1 shell is done; M1 auth is next.** See "Progress log" at the end.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
 >
 > References: business rules → `HARU_Admin_System_Plan.md` (the plan), design → `docs/ARCHITECTURE.md` (ARCH).
@@ -24,7 +24,7 @@ Every milestone also needs:
 
 ## M0: Scaffold, tooling and brand foundation
 
-> **Done 2026-10-18** (uncommitted; record the commit hash here after the first commit). Every acceptance criterion and required test is met, except the "clean clone" criterion, which was simulated by copying the files git would track into an empty folder (no commits exist yet to clone). Details in the progress log.
+> **Done 2026-10-18, commit `9178a59`.** Every acceptance criterion and required test is met. The clean-clone criterion was confirmed with a real `git clone` of `9178a59`. Fixes from the independent re-verification are on top of that commit (see the progress log).
 
 **Goal:** an empty but fully verified project skeleton. No business features.
 
@@ -374,6 +374,61 @@ The owner asked for "Milestone 1: project foundation". In this plan that work is
 2. M1 must add `src/lib/auth/**` to the Prisma-import lint allow-list and to the allowed places in CLAUDE.md (Better Auth needs the Prisma client). With `cacheComponents` on, session reads go behind `<Suspense>` (D-15).
 3. A full nonce-based CSP needs `proxy.ts` (M1) and is reviewed in M11. Only `frame-ancestors` is set today.
 4. The loading splash and the error boundary can't be triggered while every page is static, so they are code-reviewed only. They will get e2e coverage once pages load data (M1+).
-5. No commits yet. The "clean clone" check was simulated (tracked-file copy + `pnpm install --frozen-lockfile` + `pnpm verify`, which passed). Repeat it with a real `git clone` after the first commit.
-6. The focus ring on shadcn controls is a 3 px full-opacity `ring` with no offset, not the 2 px + 2 px offset outline from §7.2. It is still clearly visible (3.61:1) and recorded as D-19. Other elements use the 2 px + 2 px outline.
+5. ~~No commits yet; clean clone simulated.~~ Resolved: real `git clone` of `9178a59` verified (see the re-verification below).
+6. The focus ring on shadcn controls is a 3 px full-opacity `ring` with no offset, not the 2 px + 2 px offset outline from §7.2. It is still clearly visible (3.61:1) and recorded as D-19. Other elements use the 2 px + 2 px outline. Since the re-verification, invalid inputs and destructive buttons use the same full-opacity ring.
+
+### 2026-10-18: Independent re-verification of M0 + the M1 shell
+
+The owner asked for independent verification before M1. Every result below comes from commands run in this pass. The final runs were after the last code change.
+
+**Requirements check:** compared commit `9178a59` with the M0 tasks, acceptance criteria and required tests, and with the M1 shell criteria. Every item has a passing test. Nothing contradicts `HARU_Admin_System_Plan.md`. No fake business data or business logic exists in production paths: the section pages say "Not built yet … arrives in Mx", and `prisma/seed.ts` is an empty no-op. No TODO/FIXME, `@ts-ignore`, `eslint-disable` or `any` exists in `src`, `scripts`, `prisma` or `tests`. Every `test.skip` is conditional on viewport width, and QA replaced the one that could skip silently (below).
+
+**Clean clone (real):** `git clone` of `9178a59` → `cp .env.example .env` → `pnpm install --frozen-lockfile` → `pnpm db:up` → `pnpm verify` exited 0. Both I and QA ran it independently. One caveat: `pnpm db:up` from a clone in a folder with another name fails while the main checkout's Postgres holds port 5432, because Compose names the project after the folder. A fresh machine isn't affected. When both checkouts exist, use `COMPOSE_PROJECT_NAME=haru`.
+
+**Independent QA** (qa-engineer) found no critical or high defects. It added tests for:
+- icons derived from the logo (pixel comparison)
+- the §7.2 token values and WCAG contrast
+- the error boundary and the loading splash
+- nav hrefs
+- one main landmark and one h1 per page
+- WCAG text spacing
+- nested 404s
+- the drawer at 320 px, and its `aria-current` and hidden background
+
+Defects it found, now fixed with tests:
+- **Medium:**
+  - A focused invalid input or textarea looked the same as an unfocused one (2.4.7), and its ring was 1.39:1. The `ring` colour now wins on focus.
+  - The destructive button's focus ring was 30 % opacity (1.67:1). The badge had the same pattern. Both now use the full `ring`.
+  - The skip link was 24 px tall when shown, because `focus:not-sr-only` reset its padding. It is now 44 px.
+- **Low:**
+  - Named CSS colours got past the colour lint rule (D-23).
+  - `eslint-rules.test.ts` could time out on a cold ESLint start. It now warms up in `beforeAll`.
+  - The long-text check in `qa-shell.spec.ts` skips when its element is missing, and its focus check counted transparent shadows as visible. Stricter replacements are in `qa2-shell.spec.ts` and `qa2-focus-states.spec.ts`.
+
+**Independent security review** (security-reviewer) found no critical or high issues. Fixed with tests:
+- **Medium:**
+  - Integration test workers had `DATABASE_URL` set to the dev database, so service tests from M2 on would have written to `haru` while truncating `haru_test`. `tests/integration/setup-file.ts` now points `DATABASE_URL` at the guarded test database. Pinned by `test-db-target.security.test.ts` and by `database.test.ts`. That test's dev-DB example now builds the dev URL explicitly, because `process.env.DATABASE_URL` is now the test DB.
+  - `Prisma.raw()` and calling `$queryRaw` as a function got past the raw-SQL ban (D-23).
+- **Low:**
+  - `./db`, `../db` and template-literal `import()` got past the Prisma import ban (D-23).
+  - `pnpm dev`/`start` listened on `0.0.0.0`. They now bind to `127.0.0.1` (D-22), and Playwright uses `127.0.0.1:3100`.
+  - `pnpm health <url>` had no timeout on the app request and echoed the URL, credentials included. It now times out after 5 s, rejects non-http(s) URLs and URLs with credentials, and prints only the origin. Two new integration tests cover this.
+
+**Verification (final run, after the last change)**
+- `pnpm verify` exit 0: format, lint, typecheck, **208 unit**, **14 integration**, build.
+- `pnpm test:e2e` exit 0: **134 passed, 82 skipped** (viewport-specific), **0 failed**. This includes the 7 new QA tests that failed before the fixes.
+- `pnpm health` passed.
+- `pnpm dev` listens on `127.0.0.1:3000` only. `/` and `/inventory` return 200 and `/nope` returns 404. `pnpm health http://localhost:3000` passed.
+- `pnpm audit --prod`: no known vulnerabilities.
+- `pnpm audit`: 1 high, the dev-only `braces` advisory (still open, item 1 above).
+- Secrets scan: only `.env.example` is tracked and `.env` is ignored. The only connection strings in tracked files are fake test fixtures. No `NEXT_PUBLIC_*` secrets. No `*Unsafe` raw SQL outside the lint tests.
+
+**Remaining issues added by this pass**
+7. `prisma/seed.ts` guards only on `NODE_ENV`. When M11 adds sample data, it must also refuse a non-local database host, or require an explicit opt-in.
+8. ARCH §8.1 says Vitest coverage thresholds are enforced on `lib/**` and `*.calc.ts`, but none are configured yet. Add them in M2, with the first `*.calc.ts`.
+9. For M1, the security review notes:
+   - `env.ts` must require `BETTER_AUTH_SECRET` (≥ 32 chars) and `BETTER_AUTH_URL`, and reject the dev DB password in production.
+   - Allow-list only the specific `src/lib/auth/*` files that need Prisma, not the whole folder.
+   - Never call `requireAdmin` inside a `"use cache"` scope.
+   - Keep the static CSP limited to `frame-ancestors` once `proxy.ts` adds a nonce CSP.
 

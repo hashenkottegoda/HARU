@@ -73,9 +73,19 @@ async function main() {
     checks.push({
       name: "app",
       run: async () => {
-        const response = await fetch(appUrl, { redirect: "manual" });
+        const url = URL.canParse(appUrl) ? new URL(appUrl) : undefined;
+        // The URL is echoed, so refuse one that carries credentials instead of printing them.
+        if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+          throw new Error(
+            "expected an http(s) URL without credentials, e.g. http://localhost:3000",
+          );
+        }
+        const response = await fetch(url, {
+          redirect: "manual",
+          signal: AbortSignal.timeout(5_000),
+        });
         if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
-        return `HTTP ${response.status} from ${appUrl}`;
+        return `HTTP ${response.status} from ${url.origin}`;
       },
     });
   }

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
-const baseURL = `http://localhost:${PORT}`;
+const baseURL = `http://127.0.0.1:${PORT}`;
 
 // The four test widths from ARCHITECTURE §7.4. Every core page is checked at all of them.
 export const VIEWPORTS = {

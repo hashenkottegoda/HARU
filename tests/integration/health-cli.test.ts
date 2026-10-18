@@ -2,6 +2,7 @@
 // `pnpm health [url]` checks env, DB connection and pending migrations and exits non-zero on
 // failure, without printing secrets. Runs against haru_test only.
 import { spawnSync } from "node:child_process";
+import { createServer } from "node:net";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../helpers/db";
@@ -49,4 +50,26 @@ describe("pnpm health", () => {
     expect(code).toBe(1);
     expect(out).toMatch(/✘ app:/);
   });
+
+  it("refuses an app URL with credentials, without echoing them", () => {
+    const { code, out } = health(testDatabaseUrl(), "http://admin:app-pw-s3cr3t@127.0.0.1:9");
+    expect(code).toBe(1);
+    expect(out).toMatch(/✘ app: expected an http\(s\) URL without credentials/);
+    expect(out).not.toContain("app-pw-s3cr3t");
+  });
+
+  it("gives up on an app that accepts the connection but never answers", async () => {
+    // The kernel completes the TCP handshake even while spawnSync blocks this event loop.
+    const server = createServer(() => {});
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    try {
+      const { code, out } = health(testDatabaseUrl(), `http://127.0.0.1:${port}`);
+      expect(code).toBe(1);
+      expect(out).toMatch(/✘ app:.*(?:timeout|aborted)/i);
+    } finally {
+      server.close();
+    }
+  }, 30_000);
 });

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { assertTestDatabaseUrl } from "../helpers/test-database";
-import { createTestPrisma, truncateAllTables } from "../helpers/db";
+import { createTestPrisma, testDatabaseUrl, truncateAllTables } from "../helpers/db";
 
 const prisma = createTestPrisma();
 
@@ -29,6 +29,13 @@ describe("test database", () => {
   });
 
   it("refuses to run against the development database", () => {
-    expect(() => assertTestDatabaseUrl(process.env.DATABASE_URL)).toThrow(/must end in "_test"/);
+    // setup-file.ts points DATABASE_URL at haru_test, so build the dev URL from the test one.
+    const dev = new URL(testDatabaseUrl());
+    dev.pathname = "/haru";
+    expect(() => assertTestDatabaseUrl(dev.toString())).toThrow(/must end in "_test"/);
+  });
+
+  it("points DATABASE_URL (used by @/lib/db) at the test database", () => {
+    expect(process.env.DATABASE_URL).toBe(testDatabaseUrl());
   });
 });
