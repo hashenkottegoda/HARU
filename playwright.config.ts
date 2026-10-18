@@ -18,6 +18,10 @@ export const VIEWPORTS = {
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
+  // One production server serves every browser, and sign-ins hash passwords on its main thread.
+  // At the default (half the cores, 4 here) requests queued for 10 s+ and tests timed out at
+  // random; 2 workers ran the whole suite green and faster (D-36).
+  workers: 2,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",

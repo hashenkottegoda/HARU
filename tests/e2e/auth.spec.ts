@@ -13,6 +13,9 @@ const formAlert = (page: Page) => page.locator("form").getByRole("alert");
 
 // A successful sign-in does a full page load (scrypt check + render), slow under parallel runs.
 const AFTER_SIGN_IN = { timeout: 15_000 };
+// A refused sign-in is the same server round trip (password hashing included), so it gets the
+// same allowance when the four viewport projects share one server (M3/M4 added e2e load).
+const AFTER_SIGN_IN_ATTEMPT = AFTER_SIGN_IN;
 
 async function signOutThroughMenu(page: Page) {
   if (viewportWidth(page) < 1024) {
@@ -76,12 +79,18 @@ test("a wrong password shows a generic error and stays signed out", async ({ pag
   const admin = await newE2EAdmin();
   await page.goto("/login");
   await signInThroughForm(page, admin.email, "definitely not it");
-  await expect(formAlert(page)).toHaveText("Email or password is incorrect.");
+  await expect(formAlert(page)).toHaveText(
+    "Email or password is incorrect.",
+    AFTER_SIGN_IN_ATTEMPT,
+  );
   await expect(page).toHaveURL(/\/login$/);
 
   // Same message for an email that has no account.
   await signInThroughForm(page, "nobody@haru.test", "definitely not it");
-  await expect(formAlert(page)).toHaveText("Email or password is incorrect.");
+  await expect(formAlert(page)).toHaveText(
+    "Email or password is incorrect.",
+    AFTER_SIGN_IN_ATTEMPT,
+  );
   await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
 
@@ -100,7 +109,7 @@ test("repeated failures are rate limited", async ({ page }) => {
   await page.goto("/login");
   for (let i = 0; i < 6; i++) {
     await signInThroughForm(page, admin.email, `wrong password ${i}`);
-    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled(AFTER_SIGN_IN_ATTEMPT);
   }
   await expect(formAlert(page)).toHaveText(
     "Too many sign-in attempts. Wait a few minutes and try again.",
@@ -143,7 +152,7 @@ test("the login page has the logo, no overflow and no axe violations", async ({
 
   // With the error showing too.
   await signInThroughForm(page, "nobody@haru.test", "definitely not it");
-  await expect(formAlert(page)).toBeVisible();
+  await expect(formAlert(page)).toBeVisible(AFTER_SIGN_IN_ATTEMPT);
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page, testInfo);
 });
