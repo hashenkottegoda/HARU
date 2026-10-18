@@ -1,5 +1,5 @@
 // HARU Admin data model. See docs/ARCHITECTURE.md §5.
-// Tables arrive milestone by milestone (M1: auth + settings).
+// Tables arrive milestone by milestone (M1: auth + settings, M3: ingredients, M4: stock ledger).
 
 generator client {
   provider = "prisma-client"
@@ -31,9 +31,13 @@ model User {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions        Session[]
-  accounts        Account[]
-  settingsUpdated Setting[]
+  sessions           Session[]
+  accounts           Account[]
+  settingsUpdated    Setting[]
+  ingredientsCreated Ingredient[]
+  optionsCreated     PurchaseOption[]
+  purchasesCreated   IngredientPurchase[]
+  movementsCreated   StockMovement[]
 
   @@map("users")
 }
@@ -119,4 +123,162 @@ model Setting {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("settings")
+}
+
+// ---------------------------------------------------------------------------
+// Ingredients and purchase options (M3, ARCH §5.2). Quantities are in the
+// ingredient's base unit. CHECKs and the name rule are in the migration SQL.
+// ---------------------------------------------------------------------------
+
+enum BaseUnit {
+  G
+  ML
+  PIECE
+}
+
+enum IngredientCategory {
+  FLOUR_GRAIN
+  DAIRY_FAT
+  SUGAR_SWEETENER
+  CHOCOLATE
+  EGG
+  FLAVOURING
+  LEAVENING
+  NUT_FRUIT
+  OTHER
+}
+
+model Ingredient {
+  id                String             @id @default(uuid(7))
+  name              String
+  /// lower(name), set by a trigger in Postgres: makes names unique regardless of case (D-31).
+  nameKey           String             @unique @map("name_key")
+  category          IngredientCategory
+  /// Immutable once any stock movement exists (inventory/service.ts, plus a trigger in M4).
+  baseUnit          BaseUnit           @map("base_unit")
+  /// Dough grams per base unit: 1 for g, default 1 for ml, required for pieces (D-02).
+  gramsPerUnit      Decimal            @map("grams_per_unit") @db.Decimal(10, 4)
+  /// Written only by inventory/service.ts, together with a stock movement.
+  stockQty          Decimal            @default(0) @map("stock_qty") @db.Decimal(14, 4)
+  /// Weighted-average cost in Rs per base unit; null until priced stock first arrives.
+  avgUnitCost       Decimal?           @map("avg_unit_cost") @db.Decimal(18, 8)
+  lowStockThreshold Decimal            @default(0) @map("low_stock_threshold") @db.Decimal(14, 4)
+  supplier          String?
+  notes             String?
+  archivedAt        DateTime?          @map("archived_at") @db.Timestamptz(3)
+  createdById       String             @map("created_by_id")
+  createdBy         User               @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  purchaseOptions PurchaseOption[]
+  purchases       IngredientPurchase[]
+  movements       StockMovement[]
+
+  @@index([archivedAt, name])
+  @@map("ingredients")
+}
+
+/// A saved pack size (in the ingredient's base unit) with its latest known price.
+model PurchaseOption {
+  id            String     @id @default(uuid(7))
+  ingredientId  String     @map("ingredient_id")
+  ingredient    Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  /// e.g. "Anchor 1 kg". Empty when there is no label, so the unique key below works.
+  label         String     @default("")
+  packSize      Decimal    @map("pack_size") @db.Decimal(14, 4)
+  latestPrice   Decimal?   @map("latest_price") @db.Decimal(14, 4)
+  latestPriceAt DateTime?  @map("latest_price_at") @db.Timestamptz(3)
+  archivedAt    DateTime?  @map("archived_at") @db.Timestamptz(3)
+  createdById   String     @map("created_by_id")
+  createdBy     User       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  purchases IngredientPurchase[]
+
+  @@unique([ingredientId, packSize, label])
+  @@map("purchase_options")
+}
+
+// ---------------------------------------------------------------------------
+// Purchases and the stock ledger (M4, ARCH §5.2, §6). Only inventory/service.ts
+// writes these, always in one transaction with the ingredients row.
+// ---------------------------------------------------------------------------
+
+/// One purchase. It keeps its own pack size and price, so history never depends on the option.
+model IngredientPurchase {
+  id               String          @id @default(uuid(7))
+  ingredientId     String          @map("ingredient_id")
+  ingredient       Ingredient      @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  purchaseOptionId String?         @map("purchase_option_id")
+  purchaseOption   PurchaseOption? @relation(fields: [purchaseOptionId], references: [id], onDelete: Restrict)
+  purchasedOn      DateTime        @map("purchased_on") @db.Date
+  packSize         Decimal         @map("pack_size") @db.Decimal(14, 4)
+  /// The option's label when bought; renaming the option later doesn't change history.
+  packLabel        String          @default("") @map("pack_label")
+  packs            Int
+  pricePerPack     Decimal         @map("price_per_pack") @db.Decimal(14, 4)
+  totalCost        Decimal         @map("total_cost") @db.Decimal(14, 4)
+  baseQty          Decimal         @map("base_qty") @db.Decimal(14, 4)
+  /// True when the price differed from the option's latest price and the admin confirmed it.
+  priceChanged     Boolean         @default(false) @map("price_changed")
+  supplier         String?
+  notes            String?
+  /// Sent by the form; a second submit with the same key returns the first purchase (ARCH §6.4).
+  idempotencyKey   String          @unique @map("idempotency_key")
+  createdById      String          @map("created_by_id")
+  createdBy        User            @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([ingredientId, purchasedOn(sort: Desc)])
+  @@map("ingredient_purchases")
+}
+
+enum StockMovementType {
+  PURCHASE
+  BAKING_CONSUMPTION
+  WASTE
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  OPENING
+  REVERSAL
+}
+
+enum StockSourceType {
+  PURCHASE
+  BAKING_SESSION
+  MANUAL
+}
+
+/// Append-only ledger: a trigger rejects UPDATE and DELETE. Snapshots make it replayable.
+model StockMovement {
+  id                 String            @id @default(uuid(7))
+  ingredientId       String            @map("ingredient_id")
+  ingredient         Ingredient        @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  type               StockMovementType
+  /// Signed, in the base unit.
+  qtyDelta           Decimal           @map("qty_delta") @db.Decimal(14, 4)
+  unitCost           Decimal           @map("unit_cost") @db.Decimal(18, 8)
+  /// Signed, in Rs.
+  valueDelta         Decimal           @map("value_delta") @db.Decimal(14, 4)
+  stockAfter         Decimal           @map("stock_after") @db.Decimal(14, 4)
+  avgUnitCostAfter   Decimal           @map("avg_unit_cost_after") @db.Decimal(18, 8)
+  sourceType         StockSourceType   @map("source_type")
+  sourceId           String?           @map("source_id")
+  /// Unique: a movement can be reversed at most once.
+  reversesMovementId String?           @unique @map("reverses_movement_id")
+  reversesMovement   StockMovement?    @relation("Reversal", fields: [reversesMovementId], references: [id], onDelete: Restrict)
+  reversedBy         StockMovement?    @relation("Reversal")
+  reason             String?
+  createdById        String            @map("created_by_id")
+  createdBy          User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  occurredAt         DateTime          @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  /// e.g. purchase:{purchaseId}, manual:{formKey}, bake:{sessionId}:{itemId}:{ingredientId}.
+  idempotencyKey     String            @unique @map("idempotency_key")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([ingredientId, occurredAt(sort: Desc)])
+  @@index([sourceType, sourceId])
+  @@map("stock_movements")
 }
