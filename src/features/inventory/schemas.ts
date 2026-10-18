@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { Decimal, SCALE, parseDecimal, toDbString, type ParseDecimalOptions } from "@/lib/decimal";
 import { businessDay, isIsoDay } from "@/lib/dates";
-import { BASE_UNITS, inputMaxDp, toBaseQty, type InputUnit } from "@/lib/units";
+import { normalizeName } from "@/lib/names";
+import { BASE_UNITS, MAX_BASE_QTY, baseQtyFromInput, type InputUnit } from "@/lib/units";
 
 // Shared by the inventory forms and the server (ARCH §3.2). Decimal fields arrive as strings
 // and leave as fixed strings at the column scale, so nothing here goes through a JS float.
@@ -31,8 +32,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   OTHER: "Other",
 };
 
-/** The largest base-unit quantity a Decimal(14,4) column holds. */
-const MAX_QTY = "9999999999.9999";
+const MAX_QTY = MAX_BASE_QTY;
 /** Rs. 100 million: far above any pack or stock-count price, well inside Decimal(14,4). */
 const MAX_PRICE = "100000000";
 /** Rs. 100 million per kg, L or piece: stays inside Decimal(18,8) per base unit. */
@@ -43,11 +43,7 @@ export const MAX_PACKS = 10_000;
 
 const NAME_MAX = 100;
 
-/** Trims and collapses inner whitespace, so "Brown  sugar " and "brown sugar" are the same name. */
-export function normalizeName(value: string): string {
-  // NFC, so "é" typed as one character or as e + accent is the same name.
-  return value.normalize("NFC").trim().replace(/\s+/g, " ");
-}
+export { normalizeName };
 
 /**
  * The uniqueness key for ingredient names (case-insensitive, D-31). The database recomputes it
@@ -187,19 +183,7 @@ export type IngredientFilters = z.output<typeof ingredientFiltersSchema>;
 // Quantities typed in kg/L are converted to the base unit here (ARCH §4.2).
 // ---------------------------------------------------------------------------
 
-/**
- * A quantity typed in `unit`, converted to the base unit as a 4 dp string. Null when invalid:
- * not a plain number, too many decimal places for the unit, not above 0, or too large.
- */
-export function baseQtyFromInput(value: string, unit: InputUnit): string | null {
-  const parsed = parseDecimal(value, { maxDp: inputMaxDp(unit), positive: true });
-  if (!parsed) return null;
-  const base = toBaseQty(parsed, unit);
-  if (base.decimalPlaces() > SCALE.qty || base.gt(MAX_QTY)) return null;
-  // Pieces are counted whole in packs and stock changes.
-  if (unit === "piece" && !base.isInteger()) return null;
-  return toDbString(base, SCALE.qty);
-}
+export { baseQtyFromInput };
 
 /** baseQtyFromInput for a value checkQty already accepted (see `fixed`). */
 function validatedQty(value: string, unit: InputUnit): string {

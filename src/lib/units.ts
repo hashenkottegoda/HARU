@@ -1,9 +1,12 @@
-import { Decimal, type Decimal as DecimalValue } from "./decimal";
+import { Decimal, SCALE, parseDecimal, toDbString, type Decimal as DecimalValue } from "./decimal";
 import { formatGrouped, formatLKR } from "./money";
 
 /** Units that stock and recipe quantities are stored in (ARCHITECTURE §4.2). */
 export const BASE_UNITS = ["G", "ML", "PIECE"] as const;
 export type BaseUnit = (typeof BASE_UNITS)[number];
+
+/** The largest base-unit quantity a Decimal(14,4) column holds. */
+export const MAX_BASE_QTY = "9999999999.9999";
 
 /** Units a form may accept. kg and L are converted to the base unit before validation. */
 export const INPUT_UNITS = {
@@ -41,6 +44,20 @@ export function toBaseQty(qty: DecimalValue, unit: InputUnit): DecimalValue {
 /** The most decimal places an input may have so its base-unit value fits 4 dp. */
 export function inputMaxDp(unit: InputUnit): number {
   return unit === "kg" || unit === "l" ? 7 : 4;
+}
+
+/**
+ * A quantity typed in `unit`, converted to the base unit as a 4 dp string. Null when invalid:
+ * not a plain number, too many decimal places for the unit, not above 0, or too large.
+ */
+export function baseQtyFromInput(value: string, unit: InputUnit): string | null {
+  const parsed = parseDecimal(value, { maxDp: inputMaxDp(unit), positive: true });
+  if (!parsed) return null;
+  const base = toBaseQty(parsed, unit);
+  if (base.decimalPlaces() > SCALE.qty || base.gt(MAX_BASE_QTY)) return null;
+  // Pieces are counted whole in packs, stock changes and standard recipes.
+  if (unit === "piece" && !base.isInteger()) return null;
+  return toDbString(base, SCALE.qty);
 }
 
 /**
