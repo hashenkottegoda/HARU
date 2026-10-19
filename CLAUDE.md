@@ -10,7 +10,7 @@ Private admin web app for HARU Cookies, a home cookie business in Sri Lanka. It 
 
 If the documents disagree, the plan wins. Flag the conflict instead of guessing.
 
-**Current milestone:** M0–M12 are done and verified (2026-10-18 to 2026-10-19; checkpoints C1, C2, C3 and the security review passed). v1 is live at https://admin.haruinternational.com on the owner's OVH VPS, next to the lecture app; https://haruinternational.com serves the public coming-soon page from `site/` (static, ARCH D-50). Updates deploy automatically on every push to `master` (`.github/workflows/deploy.yml`: `pnpm verify`, then deploy over SSH); by hand: `cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh` on the server (`docs/DEPLOYMENT.md`). Next: M13 production hardening is **proposed and needs the owner's approval** before it starts (`docs/IMPLEMENTATION_PLAN.md`, `docs/OPERATIONS.md` §8).
+**Current milestone:** M0–M12 are done and verified (2026-10-18 to 2026-10-19; checkpoints C1, C2, C3 and the security review passed). v1 is live at https://admin.haruinternational.com on the owner's OVH VPS, next to the lecture app; https://haruinternational.com serves the public coming-soon page from `site/` (static, ARCH D-50; SEO in `docs/SEO.md`). Updates deploy automatically on every push to `master` (`.github/workflows/deploy.yml`: `pnpm verify`, then deploy over SSH); by hand: `cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh` on the server (`docs/DEPLOYMENT.md`). Next: M13 production hardening is **proposed and needs the owner's approval** before it starts (`docs/IMPLEMENTATION_PLAN.md`, `docs/OPERATIONS.md` §8).
 
 ## Stack
 

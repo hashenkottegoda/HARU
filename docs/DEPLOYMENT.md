@@ -16,8 +16,9 @@ Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space         → 12
 
 - The public coming-soon site is the repo's `site/` folder (static files, no scripts, forms or
   cookies; ARCH D-50). It's served by the `site` container, so a `git pull` updates it. Google
-  may index it; the admin sends `noindex` on every response.
-- DNS (Cloudflare, **DNS only**/grey cloud): A records `@`, `www` and `admin` → `51.79.222.104`.
+  may index it; the admin sends `noindex` on every response. SEO setup and upkeep: `docs/SEO.md`.
+- DNS (Cloudflare, **DNS only**/grey cloud): A records `@`, `www` and `admin` → `51.79.222.104`,
+  plus the Google Search Console `google-site-verification` TXT record on `@` (keep it).
 
 - HARU runs in Docker (`docker-compose.prod.yml`): the app and its own database. Nothing of
   HARU is reachable from the internet except through Caddy.
