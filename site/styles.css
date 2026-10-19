@@ -98,37 +98,24 @@ img {
   display: block;
 }
 
-.timer {
+.soon {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px 8px 10px;
+  padding: 8px 18px 8px 14px;
   border-radius: 999px;
   background: var(--card);
   border: 2px solid var(--blush-deep);
+  color: var(--primary);
   font-weight: 800;
   font-size: var(--step--1);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.timer .dial {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: conic-gradient(var(--brand) 0 72%, var(--blush) 72% 100%);
-  display: grid;
-  place-items: center;
-}
-.timer .dial::after {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--card);
-}
-.timer .temp {
-  color: var(--primary);
-  font-variant-numeric: tabular-nums;
+.soon svg {
+  width: 18px;
+  height: 18px;
+  color: var(--brand);
 }
 
 .hero h1 {
@@ -261,6 +248,7 @@ img {
 .cookie-card {
   display: grid;
   gap: 14px;
+  align-content: start;
   min-width: 0;
 }
 .cookie-card .photo {
@@ -274,20 +262,9 @@ img {
   font-weight: 600;
 }
 .cookie-card p {
+  margin-top: 4px;
   color: var(--choc-soft);
   font-size: var(--step--1);
-}
-.status {
-  display: inline-block;
-  margin-top: 2px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--primary);
-  font-weight: 800;
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .gifts {
