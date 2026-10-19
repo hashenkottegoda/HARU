@@ -1,0 +1,67 @@
+# Checks every push to master, then deploys it to the OVH VPS (docs/DEPLOYMENT.md, "Automatic
+# updates"). The deploy key is locked on the server to one command (git pull + deploy.sh), so
+# this workflow can't run anything else there.
+name: Check and deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, in push order; a running deploy is never cancelled halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: haru
+          POSTGRES_PASSWORD: haru_ci
+          POSTGRES_DB: haru_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U haru -d haru_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      # Throwaway CI database and settings; nothing here is a production secret.
+      DATABASE_URL: postgresql://haru:haru_ci@localhost:5432/haru_test?schema=public
+      DATABASE_URL_TEST: postgresql://haru:haru_ci@localhost:5432/haru_test?schema=public
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Deploy on the server
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 ubuntu@51.79.222.104 deploy
+          rm -f ~/.ssh/deploy_key

@@ -217,7 +217,27 @@ your phone and your computer.
 
 ## Updating HARU later
 
-After new commits are pushed to GitHub:
+**Automatically:** every push to `master` runs `.github/workflows/deploy.yml` on GitHub. It
+first runs `pnpm verify` (format, lint, types, unit and integration tests against a throwaway
+database, production build); only if that passes does it sign in to the server and run
+`git pull --ff-only && bash scripts/deploy.sh`. A failed check deploys nothing, and a failed
+build leaves the running version in place. Watch it under the repository's **Actions** tab;
+GitHub emails the repository owner when a run fails. **Run workflow** there redeploys by hand.
+
+How it is locked down:
+
+- The workflow has its own SSH key (GitHub secret `DEPLOY_SSH_KEY`, with the server's host key
+  pinned in `DEPLOY_KNOWN_HOSTS`). On the server that key is limited in
+  `~/.ssh/authorized_keys` to exactly one command, with no shell, port forwarding or terminal:
+
+  ```
+  restrict,command="cd /home/ubuntu/HARU && git pull --ff-only && bash scripts/deploy.sh" ssh-ed25519 AAAA… haru-github-actions
+  ```
+
+- To stop automatic deploys, delete that line on the server (or disable the workflow in the
+  Actions tab). To replace the key, make a new one, update the secret and the line.
+
+**By hand** (still works, e.g. if GitHub is down):
 
 ```bash
 cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh
@@ -225,7 +245,7 @@ cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh
 
 `deploy.sh` takes a backup first, rebuilds, applies any database migrations and restarts HARU.
 The lecture app isn't touched. If the new Caddy file changed (`deploy/haru.caddy`), repeat the
-`cp` and `validate` lines of step 6.
+`cp` and `validate` lines of step 6; the automatic deploy doesn't do this (it has no `sudo`).
 
 ## Useful commands
 
