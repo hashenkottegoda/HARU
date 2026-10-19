@@ -32,3 +32,7 @@ src/generated/
 
 # playwright signed-in state (holds a session cookie)
 tests/e2e/.auth/
+
+# backups and uploaded images (business data, never committed)
+backups/
+storage/

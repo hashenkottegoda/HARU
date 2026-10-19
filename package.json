@@ -17,6 +17,8 @@
     "db:generate": "prisma generate",
     "admin:create": "tsx --conditions=react-server scripts/create-admin.ts",
     "health": "tsx --conditions=react-server scripts/check-health.ts",
+    "backup": "bash scripts/backup.sh",
+    "restore": "bash scripts/restore.sh",
     "icons": "tsx scripts/generate-icons.ts",
     "lint": "eslint --max-warnings=0",
     "format": "prettier --write .",
