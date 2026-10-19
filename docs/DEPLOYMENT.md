@@ -169,7 +169,9 @@ In the Cloudflare dashboard: **R2 Object Storage** → **Create bucket** named `
 On the server (the values are typed at prompts, so they don't land in the shell history):
 
 ```bash
-sudo apt-get install -y rclone
+# The current rclone: Ubuntu 24.04's 1.60 gets "501 Not Implemented" from R2 on its first try.
+cd /tmp && curl -fsSLO https://downloads.rclone.org/rclone-current-linux-amd64.deb \
+  && sudo apt-get install -y ./rclone-current-linux-amd64.deb && rm rclone-current-linux-amd64.deb
 read -rp "Access Key ID: " R2_ID; read -rsp "Secret Access Key: " R2_SECRET; echo
 read -rp "Endpoint (https://…r2.cloudflarestorage.com): " R2_ENDPOINT
 rclone config create haru-offsite s3 provider=Cloudflare access_key_id="$R2_ID" \
