@@ -260,3 +260,48 @@ export async function getCookieType(id: string): Promise<CookieTypeDetail | null
     })),
   };
 }
+
+export type VersionCostRow = {
+  recipeId: string;
+  recipeName: string;
+  recipeArchived: boolean;
+  versionId: string;
+  versionNumber: number;
+  isCurrent: boolean;
+  archived: boolean;
+  createdAt: string;
+  baseDoughG: string;
+  standardCookieWeightG: string;
+  cost: RecipeCost;
+};
+
+/** Every version's cost at today's prices (report 1), optionally only versions created in a range. */
+export async function listVersionCosts(
+  created: { gte?: Date; lt?: Date } = {},
+): Promise<VersionCostRow[]> {
+  const rows = await db.recipeVersion.findMany({
+    where: { createdAt: created },
+    orderBy: [{ recipe: { nameKey: "asc" } }, { versionNumber: "desc" }],
+    select: {
+      ...versionSelect,
+      recipe: { select: { name: true, archivedAt: true, currentVersionId: true } },
+    },
+  });
+  const costs = await loadCosts(rows);
+  return rows.map((row) => {
+    const costed = costVersion(row, costs);
+    return {
+      recipeId: row.recipeId,
+      recipeName: row.recipe.name,
+      recipeArchived: row.recipe.archivedAt !== null,
+      versionId: row.id,
+      versionNumber: row.versionNumber,
+      isCurrent: row.recipe.currentVersionId === row.id,
+      archived: row.archivedAt !== null,
+      createdAt: row.createdAt.toISOString(),
+      baseDoughG: toDbString(costed.baseDoughG, SCALE.qty),
+      standardCookieWeightG: str(row.standardCookieWeightG),
+      cost: costed.cost,
+    };
+  });
+}

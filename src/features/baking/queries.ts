@@ -60,7 +60,10 @@ export type SessionRow = {
 };
 
 /** Newest baking day first, filtered by status and a day range (inclusive). */
-export async function listSessions(filters: SessionFilters = {}): Promise<SessionRow[]> {
+export async function listSessions(
+  filters: SessionFilters = {},
+  { take = LIST_LIMIT }: { take?: number } = {},
+): Promise<SessionRow[]> {
   const bakedOn: Prisma.DateTimeFilter = {};
   if (filters.from) bakedOn.gte = dayToDate(filters.from);
   if (filters.to) bakedOn.lte = dayToDate(filters.to);
@@ -70,7 +73,7 @@ export async function listSessions(filters: SessionFilters = {}): Promise<Sessio
       ...((filters.from || filters.to) && { bakedOn }),
     },
     orderBy: [{ bakedOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-    take: LIST_LIMIT,
+    take,
     select: {
       id: true,
       bakedOn: true,
