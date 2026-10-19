@@ -10,7 +10,7 @@ Private admin web app for HARU Cookies, a home cookie business in Sri Lanka. It 
 
 If the documents disagree, the plan wins. Flag the conflict instead of guessing.
 
-**Current milestone:** M2 (domain kernel), M3 (ingredients and purchase options) and M4 (purchases, stock ledger) are done and verified (2026-10-18). M0 and M1 are done. See `docs/IMPLEMENTATION_PLAN.md` for status. M5 (cookie types and versioned recipes) is done and verified, with independent QA (2026-10-18). M6 (calculator) is done and verified, with independent QA and checkpoint C1 (full e2e) passed (2026-10-18). M7 (baking session drafts) and M8 (confirm and reverse) are done and verified, with independent QA, checkpoint C2 (full e2e) and the security review passed (2026-10-19). M9 (dashboard) and M10 (reports) are done and verified, with one combined QA pass (2026-10-19). M11 (hardening) is done and verified, with independent QA and checkpoint C3 (full e2e) passed (2026-10-19). M12 (deployment) is done (2026-10-19): v1 is live at https://haru.lecturenoteai.space on the owner's OVH VPS, next to the lecture app. Updates deploy automatically on every push to `master` (`.github/workflows/deploy.yml`: `pnpm verify`, then deploy over SSH); by hand: `cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh` on the server (`docs/DEPLOYMENT.md`).
+**Current milestone:** M0–M12 are done and verified (2026-10-18 to 2026-10-19; checkpoints C1, C2, C3 and the security review passed). v1 is live at https://haru.lecturenoteai.space on the owner's OVH VPS, next to the lecture app. Updates deploy automatically on every push to `master` (`.github/workflows/deploy.yml`: `pnpm verify`, then deploy over SSH); by hand: `cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh` on the server (`docs/DEPLOYMENT.md`). Next: M13 production hardening is **proposed and needs the owner's approval** before it starts (`docs/IMPLEMENTATION_PLAN.md`, `docs/OPERATIONS.md` §8).
 
 ## Stack
 
@@ -26,6 +26,7 @@ First run: `cp .env.example .env`, set `BETTER_AUTH_SECRET` in `.env` (`openssl 
 pnpm dev               # start dev server
 pnpm db:up             # start local Postgres (docker compose; creates haru + haru_test)
 pnpm db:migrate        # prisma migrate dev
+pnpm db:generate       # regenerate the Prisma client
 pnpm db:seed           # seed sample data (dev only)
 pnpm admin:create      # create an admin (interactive, password not echoed); add --reset to reset one
 pnpm health            # env + DB + pending-migration check; `pnpm health http://localhost:3000` also checks a running app
@@ -60,7 +61,7 @@ Exact formulas are in `docs/ARCHITECTURE.md §4`. Summary:
 - The calculator **never** changes stock. Calculations can be temporary or saved (saved ones keep a snapshot).
 - Stock is deducted **only when a baking session is confirmed**, in one transaction, with checks for sufficient stock (all shortages reported) and **idempotent** protection against double confirmation (conditional status update + unique ledger keys). Draft and cancelled sessions consume nothing. Confirmed sessions are corrected only through auditable reversal, never by editing or deleting.
 - Ingredient, oven and future cost components (packaging, labels, delivery, fees) are stored as **separate `cost_snapshots` components**, with `ESTIMATED` and `ACTUAL` kinds.
-- Out of scope for v1: storefront, ordering, payments, packaging management, monthly finance and hosting/deployment. Do not build them. The schema must not block them.
+- Out of scope for v1: storefront, ordering, payments, packaging management, and monthly finance. Do not build them. The schema must not block them.
 
 ## Architecture rules
 
@@ -85,7 +86,7 @@ Exact formulas are in `docs/ARCHITECTURE.md §4`. Summary:
 
 ## UI and brand rules
 
-- The logo is `logo.png` (moves to `public/brand/logo.png` in M0). **Use it wherever it fits:** login screen, sidebar and mobile top bar, favicon and app icons, printable recipe sheets, 404 and empty states, and the loading splash. Always render it through `<BrandLogo>` with `alt="HARU Cookies"` (or `decorative` when the name is printed next to it). Never stretch, crop, recolour or filter it.
+- The logo is `public/brand/logo.png`. **Use it wherever it fits:** login screen, sidebar and mobile top bar, favicon and app icons, printable recipe sheets, 404 and empty states, and the loading splash. Always render it through `<BrandLogo>` with `alt="HARU Cookies"` (or `decorative` when the name is printed next to it). Never stretch, crop, recolour or filter it.
 - The UI theme comes from the logo palette (blush pink, hot pink, cream, chocolate brown). Use only the colour tokens from ARCH §7.2. Never hard-code hex values in components (lint-enforced).
   - Primary actions use `primary` (#D81B55, white text 4.99:1). The raw logo pink #FB2562 (`brand`) fails as a background for small white text. Use it only for accents, large headings (≥ 24 px), decorations and the focus ring.
   - Pink text on pink surfaces uses `primary-strong`.
