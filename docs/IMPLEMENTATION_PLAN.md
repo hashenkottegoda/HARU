@@ -1,6 +1,6 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 and M6 done 2026-10-18 (QA'd, verified; checkpoint C1 passed; `69f6b67`…`c0a8af0`). M7 and M8 done 2026-10-19 (QA'd, verified; checkpoint C2 passed). M9 and M10 done 2026-10-19 (one round, combined QA; `7814518`…`b696c5f`). M11 done 2026-10-19 (QA'd, verified; checkpoint C3 passed). v1 is release-ready short of hosting. M12 done 2026-10-19: v1 is live at https://haru.lecturenoteai.space on the owner's OVH VPS (`docs/DEPLOYMENT.md`).** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 and M6 done 2026-10-18 (QA'd, verified; checkpoint C1 passed; `69f6b67`…`c0a8af0`). M7 and M8 done 2026-10-19 (QA'd, verified; checkpoint C2 passed). M9 and M10 done 2026-10-19 (one round, combined QA; `7814518`…`b696c5f`). M11 done 2026-10-19 (QA'd, verified; checkpoint C3 passed). v1 is release-ready short of hosting. M12 done 2026-10-19: v1 is live at https://haru.lecturenoteai.space on the owner's OVH VPS (`docs/DEPLOYMENT.md`). Next: M13 production hardening (proposed; open gaps and accepted limits in `docs/OPERATIONS.md` §8).** See "Progress log" at the end.
 
 > **Testing rule (owner-approved 2026-10-18, revised 2026-10-19):** each milestone is one delivery round with targeted tests (unit, integration, new/changed e2e specs at 360 and 1280). Each milestone ends with `pnpm verify` and one independent QA pass (full for M8, one combined pass for M9 + M10, with C3 for M11); after QA fixes only the affected tests re-run. The full e2e suite (`pnpm test:e2e`, 4 widths) runs only at checkpoints: C1 after M6 (passed 2026-10-18), C2 after M8 (+ the one security review; passed 2026-10-19), C3 at M11 (passed 2026-10-19). Progress: one short entry per milestone.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
@@ -382,6 +382,24 @@ Acceptance criteria
 Required tests
 - Integration: the server scripts' guards (`server-scripts.test.ts`); the Compose mode of backup/restore exercised against a real `docker-compose.prod.yml` stack before the first deploy, then by the restore drill on the server.
 - Smoke check against the live URL from outside (`scripts/smoke.sh`: HTTPS and redirect, headers, sign-in redirect, sign-up closed, images need a session, ports 3000/5432 closed), run once after deploy; the owner signs in on a phone and a computer.
+
+---
+
+## M13: Production hardening (proposed 2026-10-19, needs owner approval)
+
+**Goal:** close the open production gaps found after go-live (`docs/OPERATIONS.md` §8). About an hour; the owner runs the server commands, as in M12.
+
+Tasks
+- Alerts: a free uptime monitor on `/login` emailing the owner; a check-in ping at the end of `scripts/offsite-backup.sh` (URL from `.env`, optional), alerting when a nightly backup doesn't report.
+- SSH: confirm key login, then `PasswordAuthentication no` and `fail2ban`, with a second session open throughout.
+- Log rotation for the Compose services (`max-size`, `max-file`).
+- Update routine: a monthly `docker compose pull` + `scripts/deploy.sh`, and a reboot when `/var/run/reboot-required` exists; documented in `docs/DEPLOYMENT.md`.
+
+Acceptance criteria
+- Stopping the app container triggers an alert email; a missed backup check-in triggers one.
+- A password SSH login is refused; key login still works.
+- `docker inspect` shows log limits on every HARU container.
+- `docs/OPERATIONS.md` §8 updated: gaps 1–4 closed.
 
 ---
 

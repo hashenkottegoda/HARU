@@ -118,3 +118,60 @@ four screen widths. These need a person:
 - Cookie type images are cached privately by the browser. On a shared computer, sign out and
   clear the browser's data.
 - Logs never contain passwords, tokens or cookies. Don't add logging that would.
+
+## 8. Production status: open gaps and accepted limits
+
+Assessment of 2026-10-19, after go-live (M12). The app, its tests, the deployment and the
+nightly backups are done and verified (see `docs/IMPLEMENTATION_PLAN.md`). What is **not** yet
+in place, most important first; M13 in the plan proposes closing gaps 1–4.
+
+### Open gaps (to fix)
+
+1. **No alerts.** Nobody is told if the site goes down or a nightly backup fails. Fix: a free
+   uptime monitor on `https://haru.lecturenoteai.space/login` that emails the owner, and a
+   check-in ping (e.g. healthchecks.io) at the end of `scripts/offsite-backup.sh`, which emails
+   when a night's ping doesn't arrive.
+2. **SSH accepts password logins.** Anyone on the internet can try to guess the `ubuntu`
+   password. Fix: key-only SSH (`PasswordAuthentication no`) once the owner's key login is
+   confirmed working, plus `fail2ban`. Do it with a second session open so a mistake can't lock
+   the owner out.
+3. **Container logs aren't size-limited.** Docker keeps every log line by default; over months
+   this can fill the disk. Fix: log rotation (`max-size`, `max-file`) in
+   `docker-compose.prod.yml`.
+4. **Docker images aren't updated on a schedule.** Ubuntu installs its own security updates
+   automatically, but the Node and PostgreSQL 16 images only change when rebuilt. Fix: a
+   monthly routine (`docker compose pull`, `bash scripts/deploy.sh`) and a reboot when Ubuntu
+   says a new kernel is pending (`/var/run/reboot-required`).
+
+### Accepted limits (fine for v1, revisit as the business grows)
+
+- **One server.** If the VPS is lost, recovery is a new server set up from
+  `docs/DEPLOYMENT.md` plus a restore from R2: about 1–2 hours, losing at most the day since
+  the last nightly backup.
+- **Shared server.** HARU runs next to `lecturenoteai.space`. Docker separates them, but a
+  compromise of that app or of the server reaches HARU too. A separate small VPS removes this.
+- **No staging site.** Updates go straight to the live site. `scripts/deploy.sh` takes a backup
+  first, so a bad update can be undone with a restore (§5).
+- **Backups are encrypted at rest by Cloudflare, not by us.** The R2 bucket is private and the
+  token can reach only that bucket. Client-side encryption (rclone `crypt`) would protect them
+  even from a leaked token.
+- **Admins are root-equivalent on the server.** The `ubuntu` user is in the `docker` group,
+  which is effectively root. Only the owner signs in to the server.
+- **Images are cached privately in the browser.** On a shared computer, sign out and clear the
+  browser's data (§7).
+- **Small known app items** (no data risk; tracked in the plan's progress log):
+  - focus after confirming or reversing a session;
+  - no length limit on the reversal reason box;
+  - item estimates and the session estimate may differ by up to Rs. 0.0001;
+  - the ledger sorts by the time its transaction started;
+  - a database guard allows the "corrected by" link on any confirmed session (the app never
+    does this);
+  - an open owner decision: whether "Recent baking sessions" hides drafts and cancelled ones.
+- **Dev-only advisory.** `braces@3.0.3` (high, DoS) is in the linting and shadcn tools, not
+  in the running app; no fixed version exists yet (ARCH §11).
+
+### Owner to-dos
+
+- Save the secrets from `~/HARU/.env` (and the R2 token) in a password manager.
+- Add `import /etc/caddy/haru.caddy` at the end of the lecture repo's `deploy/Caddyfile`.
+- Do the VoiceOver check in §6.
