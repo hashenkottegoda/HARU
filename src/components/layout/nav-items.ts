@@ -26,7 +26,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 export const QUICK_ACTIONS: readonly NavItem[] = [
   { href: "/inventory/purchases/new", label: "Add stock", icon: PackagePlus },
   { href: "/calculator", label: "Calculate", icon: Calculator },
-  { href: "/baking", label: "Record bake", icon: CookingPot },
+  { href: "/baking/new", label: "Record bake", icon: CookingPot },
 ];
 
 export function isActivePath(pathname: string, href: string): boolean {

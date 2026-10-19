@@ -89,8 +89,9 @@ test("phone quick actions reach their sections in one tap", async ({ page }) => 
   test.skip(!isPhone(page), "quick-action bar is phone-only");
   await gotoReady(page, "/");
   const bar = page.getByRole("navigation", { name: "Quick actions" });
+  // "Record bake" opens a new session (M9); it was the session list until then.
   await bar.getByRole("link", { name: "Record bake" }).click();
-  await expect(page).toHaveURL("/baking");
+  await expect(page).toHaveURL("/baking/new");
   // "Add stock" opens the purchase form (M4); it was the inventory list until then.
   await bar.getByRole("link", { name: "Add stock" }).click();
   await expect(page).toHaveURL("/inventory/purchases/new");
