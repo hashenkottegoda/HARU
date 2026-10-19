@@ -2,6 +2,7 @@ import { z } from "zod";
 import { SCALE, parseDecimal, toDbString } from "@/lib/decimal";
 import { hasNoNul, normalizeName } from "@/lib/names";
 import { MAX_BASE_QTY, baseQtyFromInput, type InputUnit } from "@/lib/units";
+import { IMAGE_MAX_BYTES } from "./image-type";
 
 // Shared by the recipe forms and the server (ARCH §3.2). Quantities arrive as strings in the
 // unit the admin typed and leave in the ingredient's base unit at 4 dp; the service checks the
@@ -190,6 +191,17 @@ export type SaveRecipeVersionInput = z.output<typeof saveRecipeVersionSchema>;
 /** Renames or re-describes a cookie type. Not versioned (ARCH §4.7). */
 export const updateCookieTypeSchema = z.object({ recipeId: recipeIdSchema, ...cookieTypeFields });
 export type UpdateCookieTypeInput = z.output<typeof updateCookieTypeSchema>;
+
+/** An image upload (D-43). The server checks the bytes again and re-encodes them. */
+export const cookieTypeImageSchema = z.object({
+  recipeId: recipeIdSchema,
+  image: z
+    .instanceof(File, { error: "Choose an image to upload" })
+    .refine((file) => file.size > 0, "Choose an image to upload")
+    .refine((file) => file.size <= IMAGE_MAX_BYTES, "The image must be 2 MB or smaller"),
+});
+
+export const removeCookieTypeImageSchema = z.object({ recipeId: recipeIdSchema });
 
 export const archiveCookieTypeSchema = z.object({
   recipeId: recipeIdSchema,

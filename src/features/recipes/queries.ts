@@ -181,6 +181,8 @@ export type CookieTypeRow = {
   id: string;
   name: string;
   archived: boolean;
+  /** The stored image's file name (it changes with every upload), or null. */
+  image: string | null;
   currentVersion: { id: string; versionNumber: number; cost: RecipeCost } | null;
 };
 
@@ -191,7 +193,13 @@ export async function listCookieTypes(
   const rows = await db.recipe.findMany({
     where: { archivedAt: filters.archived ? undefined : null },
     orderBy: { nameKey: "asc" },
-    select: { id: true, name: true, archivedAt: true, currentVersion: { select: versionSelect } },
+    select: {
+      id: true,
+      name: true,
+      archivedAt: true,
+      imagePath: true,
+      currentVersion: { select: versionSelect },
+    },
   });
   const current = rows.flatMap((row) => (row.currentVersion ? [row.currentVersion] : []));
   const costs = await loadCosts(current);
@@ -199,6 +207,7 @@ export async function listCookieTypes(
     id: row.id,
     name: row.name,
     archived: row.archivedAt !== null,
+    image: row.imagePath,
     currentVersion: row.currentVersion && {
       id: row.currentVersion.id,
       versionNumber: row.currentVersion.versionNumber,
@@ -212,6 +221,7 @@ export type CookieTypeDetail = {
   name: string;
   description: string | null;
   archived: boolean;
+  image: string | null;
   currentVersionId: string | null;
   /** Newest first, for the version history (no costs: open a version to see them). */
   versions: {
@@ -231,6 +241,7 @@ export async function getCookieType(id: string): Promise<CookieTypeDetail | null
       name: true,
       description: true,
       archivedAt: true,
+      imagePath: true,
       currentVersionId: true,
       versions: {
         orderBy: { versionNumber: "desc" },
@@ -250,6 +261,7 @@ export async function getCookieType(id: string): Promise<CookieTypeDetail | null
     name: row.name,
     description: row.description,
     archived: row.archivedAt !== null,
+    image: row.imagePath,
     currentVersionId: row.currentVersionId,
     versions: row.versions.map((version) => ({
       id: version.id,
@@ -259,6 +271,12 @@ export async function getCookieType(id: string): Promise<CookieTypeDetail | null
       createdByName: version.createdBy.name,
     })),
   };
+}
+
+/** The stored image name of a cookie type, for the image route. */
+export async function getCookieTypeImageName(id: string): Promise<string | null> {
+  const row = await db.recipe.findUnique({ where: { id }, select: { imagePath: true } });
+  return row?.imagePath ?? null;
 }
 
 export type VersionCostRow = {

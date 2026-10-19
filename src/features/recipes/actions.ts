@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/guard";
-import { validationFailed, type ActionResult } from "@/lib/action-result";
+import { fail, validationFailed, type ActionResult } from "@/lib/action-result";
 import {
   archiveCookieTypeSchema,
   archiveRecipeVersionSchema,
+  cookieTypeImageSchema,
   createCookieTypeSchema,
+  removeCookieTypeImageSchema,
   saveRecipeVersionSchema,
   updateCookieTypeSchema,
 } from "./schemas";
@@ -45,6 +47,30 @@ export async function updateCookieType(input: unknown): Promise<CookieTypeResult
   const parsed = updateCookieTypeSchema.safeParse(input);
   if (!parsed.success) return validationFailed(parsed.error);
   const result = await recipes.updateCookieType(parsed.data);
+  if (result.ok) refreshRecipes(result.data.recipeId);
+  return result;
+}
+
+/** Uploads (or replaces) a cookie type's image. Takes the form's FormData. */
+export async function uploadCookieTypeImage(formData: FormData): Promise<CookieTypeResult> {
+  await requireAdmin();
+  if (!(formData instanceof FormData)) return fail("VALIDATION", "Choose an image to upload.");
+  const parsed = cookieTypeImageSchema.safeParse({
+    recipeId: formData.get("recipeId"),
+    image: formData.get("image"),
+  });
+  if (!parsed.success) return validationFailed(parsed.error);
+  const bytes = new Uint8Array(await parsed.data.image.arrayBuffer());
+  const result = await recipes.setCookieTypeImage(parsed.data.recipeId, bytes);
+  if (result.ok) refreshRecipes(result.data.recipeId);
+  return result;
+}
+
+export async function removeCookieTypeImage(input: unknown): Promise<CookieTypeResult> {
+  await requireAdmin();
+  const parsed = removeCookieTypeImageSchema.safeParse(input);
+  if (!parsed.success) return validationFailed(parsed.error);
+  const result = await recipes.setCookieTypeImage(parsed.data.recipeId, null);
   if (result.ok) refreshRecipes(result.data.recipeId);
   return result;
 }

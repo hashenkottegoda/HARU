@@ -35,6 +35,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    // Cookie type images may be up to 2 MB (D-43), plus the multipart form's own overhead.
+    serverActions: { bodySizeLimit: "2200kb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

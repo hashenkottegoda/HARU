@@ -4,6 +4,7 @@ import { ArchivedBadge } from "@/components/data/ArchivedBadge";
 import { formatLKR } from "@/lib/money";
 import type { CookieTypeRow } from "../queries";
 import { CostSourceBadge } from "@/components/data/CostSourceBadge";
+import { CookieTypeImage } from "./CookieTypeImage";
 
 /** The cookie type cards: name, current version, cost per cookie and its source. */
 export function CookieTypeList({ rows, empty }: { rows: CookieTypeRow[]; empty: ReactNode }) {
@@ -12,6 +13,13 @@ export function CookieTypeList({ rows, empty }: { rows: CookieTypeRow[]; empty: 
     <ul aria-label="Cookie types" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map((row) => (
         <li key={row.id} className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4">
+          {row.image && (
+            <CookieTypeImage
+              recipeId={row.id}
+              image={row.image}
+              sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+            />
+          )}
           <h2 className="text-xl wrap-anywhere">
             <Link
               href={`/recipes/${row.id}`}

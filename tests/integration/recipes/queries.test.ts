@@ -191,6 +191,7 @@ describe("listCookieTypes and getCookieType", () => {
         id: recipeId,
         name: "Classic Chocolate Chip",
         archived: false,
+        image: null,
         currentVersion: {
           id: expect.any(String),
           versionNumber: 2,
@@ -219,6 +220,7 @@ describe("listCookieTypes and getCookieType", () => {
       name: "Classic Chocolate Chip",
       description: null,
       archived: false,
+      image: null,
       currentVersionId: v2.versionId,
       versions: [
         {

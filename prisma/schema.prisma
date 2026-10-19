@@ -307,7 +307,7 @@ model Recipe {
   /// lower(name), set by a trigger in Postgres, so names are unique regardless of case (D-31).
   nameKey          String         @unique @map("name_key")
   description      String?
-  /// Reserved: image upload is decided later (ARCH §11.3).
+  /// The stored image's file name (`<uuid>.webp` in IMAGE_STORAGE_DIR/cookie-types, D-43), or null.
   imagePath        String?        @map("image_path")
   /// Set after the first version is saved. A trigger checks it belongs to this recipe and isn't archived.
   currentVersionId String?        @unique @map("current_version_id")

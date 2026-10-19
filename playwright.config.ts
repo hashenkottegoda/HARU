@@ -53,6 +53,8 @@ export default defineConfig({
       DATABASE_URL: assertTestDatabaseUrl(process.env.DATABASE_URL_TEST),
       BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
       BETTER_AUTH_URL: baseURL,
+      // Uploaded images go to a throwaway folder, never the dev storage (D-43).
+      IMAGE_STORAGE_DIR: "storage/e2e-cookie-images",
     },
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,

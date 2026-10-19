@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ArchiveCookieTypeButton } from "@/features/recipes/components/ArchiveCookieTypeButton";
 import { CostSourceBadge } from "@/components/data/CostSourceBadge";
+import { CookieTypeImage } from "@/features/recipes/components/CookieTypeImage";
 import { VersionHistory } from "@/features/recipes/components/VersionHistory";
 import { getCookieType, getRecipeVersion } from "@/features/recipes/queries";
 import { recipeIdSchema } from "@/features/recipes/schemas";
@@ -51,6 +52,14 @@ export default async function CookieTypePage({ params, searchParams }: PageProps
           <CircleCheck aria-hidden="true" className="size-5 shrink-0" />
           Recipe saved as version {savedVersion}.
         </p>
+      )}
+      {cookieType.image && (
+        <CookieTypeImage
+          recipeId={cookieType.id}
+          image={cookieType.image}
+          sizes="(min-width: 640px) 24rem, 100vw"
+          className="mb-6 w-full max-w-96"
+        />
       )}
       {cookieType.description && (
         <p className="mb-6 max-w-prose wrap-anywhere whitespace-pre-line">

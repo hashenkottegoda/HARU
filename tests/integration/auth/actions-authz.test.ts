@@ -60,6 +60,8 @@ describe("every Server Action requires an admin", () => {
       "updateCookieType",
       "archiveCookieType",
       "archiveRecipeVersion",
+      "uploadCookieTypeImage",
+      "removeCookieTypeImage",
     ]) {
       expect(ids).toContain(`recipes/actions.ts → ${name}`);
     }

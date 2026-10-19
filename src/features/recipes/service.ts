@@ -6,6 +6,7 @@ import { Decimal, SCALE, roundTo, toDbString } from "@/lib/decimal";
 import { DomainError, catchDomainError } from "@/lib/domain-error";
 import { isInputUnitFor } from "@/lib/units";
 import { lockIngredientsForRecipe } from "@/features/inventory/service";
+import { deleteImage, storeImage } from "./image-storage";
 import { estimatedDough, type DoughLine } from "./recipe.calc";
 import type {
   CreateCookieTypeInput,
@@ -180,6 +181,37 @@ export async function updateCookieType(
     if (isUniqueViolation(error)) return duplicateName();
     throw error;
   }
+}
+
+/**
+ * Sets or removes a cookie type's image (D-43). The new file is stored first and the row then
+ * points at it; the old file is deleted only after that update, so the page never shows a
+ * missing image. A cookie type that no longer exists keeps no orphaned file.
+ */
+export async function setCookieTypeImage(
+  recipeId: string,
+  image: Uint8Array | null,
+): Promise<ActionResult<{ recipeId: string }>> {
+  return catchDomainError(async () => {
+    const existing = await db.recipe.findUnique({ where: { id: recipeId }, select: { id: true } });
+    if (!existing) throw notFound();
+    const stored = image ? await storeImage(image) : null;
+    let previous: string | null;
+    try {
+      previous = await db.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<{ image_path: string | null }[]>`
+          SELECT image_path FROM recipes WHERE id = ${recipeId} FOR UPDATE`;
+        if (!row) throw notFound();
+        await tx.recipe.update({ where: { id: recipeId }, data: { imagePath: stored } });
+        return row.image_path;
+      }, TX_OPTIONS);
+    } catch (error) {
+      if (stored) await deleteImage(stored);
+      throw error;
+    }
+    if (previous && previous !== stored) await deleteImage(previous);
+    return ok({ recipeId });
+  });
 }
 
 /** Archives (hides) or restores a cookie type. Cookie types are never deleted (ARCH §5.2). */
