@@ -26,17 +26,19 @@ async function waitForDrawer(page: Page): Promise<Locator> {
 // qa-shell.spec.ts skips its long-text checks when the target element is missing, so a broken
 // selector or a removed element would pass silently. Here each element is expected to exist at
 // the widths where it is shown, and the test fails if it doesn't.
-const REPORTS_SUMMARY = "Costs, consumption, production and price history.";
-
 test("long unbroken names wrap in every shared text slot (no silent skip)", async ({ page }) => {
-  // Reports is still a placeholder (M10); the other sections stopped being ones.
-  await gotoReady(page, "/reports");
+  // An empty report (M10) has every slot: no session is ever confirmed on this far-off day. The
+  // section placeholders this used to read are gone.
+  await gotoReady(page, "/reports/session-costs?from=2099-06-30&to=2099-06-30");
   const main = page.getByRole("main");
   const slots: [string, Locator][] = [
-    ["PageHeader title", main.getByRole("heading", { level: 1, name: "Reports" })],
-    ["PageHeader description", main.getByText(REPORTS_SUMMARY)],
-    ["EmptyState title", main.getByRole("heading", { level: 2, name: "Not built yet" })],
-    ["EmptyState description", main.getByText(/This section arrives in milestone/)],
+    [
+      "PageHeader title",
+      main.getByRole("heading", { level: 1, name: "Total cost per baking session" }),
+    ],
+    ["PageHeader description", main.getByText(/^Sessions baked: /)],
+    ["EmptyState title", main.getByRole("heading", { level: 2, name: "No confirmed sessions" })],
+    ["EmptyState description", main.getByText("Sessions appear here once they are confirmed.")],
   ];
   if (isPhone(page)) {
     slots.push(["phone top bar title", page.getByRole("banner").getByText("Reports")]);
