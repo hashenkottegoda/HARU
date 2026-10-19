@@ -2,7 +2,7 @@
 # pulled into /etc/caddy/Caddyfile with one line: import /etc/caddy/haru.caddy
 # Caddy gets and renews the HTTPS certificate itself. The app's own security headers (CSP etc.)
 # pass through; HSTS is added here because only this layer knows the site is HTTPS.
-haru.lecturenoteai.space {
+haruinternational.com {
 	# Cookie type images are at most 2 MB; anything much larger is refused before the app.
 	request_body {
 		max_size 3MB
@@ -10,4 +10,13 @@ haru.lecturenoteai.space {
 	header Strict-Transport-Security "max-age=31536000"
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3000
+}
+
+www.haruinternational.com {
+	redir https://haruinternational.com{uri} permanent
+}
+
+# Old address, kept so bookmarks keep working.
+haru.lecturenoteai.space {
+	redir https://haruinternational.com{uri} permanent
 }
