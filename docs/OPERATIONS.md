@@ -1,8 +1,9 @@
 # HARU Admin: Operations
 
-How to run, back up and restore HARU Admin, and what to check before and after release. Hosting
-isn't chosen yet (plan §12 step 7), so this covers a single machine. Revisit it when hosting is
-decided.
+How to run, back up and restore HARU Admin, and what to check before and after release. The
+production server setup (OVH VPS, Docker, Caddy, nightly off-site backups) is in
+`docs/DEPLOYMENT.md`; on the server, run the backup scripts as `bash scripts/backup.sh` /
+`bash scripts/restore.sh` (no Node there), with `HARU_COMPOSE_FILE` set in `.env`.
 
 ## 1. What holds business data
 

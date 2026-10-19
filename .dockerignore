@@ -1,0 +1,15 @@
+# Never in the image: secrets, data, local builds and test output.
+.env*
+!.env.example
+.git
+node_modules
+.next
+storage
+backups
+coverage
+playwright-report
+test-results
+blob-report
+tests/e2e/.auth
+src/generated
+*.tsbuildinfo

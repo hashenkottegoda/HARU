@@ -1,0 +1,247 @@
+# HARU Admin: Deployment (OVH VPS)
+
+Step-by-step setup of HARU Admin at **https://haru.lecturenoteai.space** on the OVH VPS that
+already runs `lecturenoteai.space` (M12). Every step is a block to copy into the server's
+terminal; each ends with a check. Don't skip ahead: if a check fails, stop and ask.
+
+How it fits on the server:
+
+```
+Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space      → 127.0.0.1:8000 (lecture app, unchanged)
+                             └─ haru.lecturenoteai.space → 127.0.0.1:3000 (HARU app container)
+                                                              └─ PostgreSQL 16 container (no port)
+```
+
+- HARU runs in Docker (`docker-compose.prod.yml`): the app and its own database. Nothing of
+  HARU is reachable from the internet except through Caddy.
+- Data: the database lives in the Docker volume `haru-prod_haru-prod-pgdata`; cookie images in
+  `~/HARU/storage/`. Both are in every backup.
+- Secrets live only in `~/HARU/.env` on the server (created in step 5, never shown or committed).
+
+Sign in to the server from your Mac with `ssh ubuntu@51.79.222.104`.
+
+## 1. Back up the lecture app and Caddy first
+
+Nothing below should affect the lecture app, but a backup makes any mistake recoverable.
+
+```bash
+sudo tar --exclude='.venv' -czf ~/before-haru-$(date +%F).tar.gz \
+  /home/ubuntu/lecture-demo /etc/caddy /var/www/lecture-demo /var/lib/lecture-demo \
+  /etc/systemd/system/lecture-demo* 2>/dev/null
+sudo chown ubuntu: ~/before-haru-*.tar.gz && ls -lh ~/before-haru-*.tar.gz
+```
+
+Then, **on your Mac** (a new terminal window), download it:
+
+```bash
+scp ubuntu@51.79.222.104:~/before-haru-*.tar.gz ~/Downloads/
+```
+
+Check: the file is in your Downloads folder.
+
+## 2. Add 2 GB of swap
+
+Building the app needs memory; swap stops a build from running the server out of it.
+
+```bash
+if ! swapon --show | grep -q /swapfile; then
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+  sudo mkswap /swapfile && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+fi
+free -h
+```
+
+Check: the `Swap:` line shows `2.0Gi`.
+
+## 3. Install Docker
+
+From Docker's own package repository (the official instructions for Ubuntu):
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker ubuntu
+```
+
+Then **sign out and back in** (`exit`, then `ssh ubuntu@51.79.222.104` again) and run:
+
+```bash
+docker version --format '{{.Server.Version}}' && docker compose version && id -u
+```
+
+Check: a Docker version, a Compose version, and `1000`.
+
+## 4. Download HARU
+
+The GitHub repository is private, so the server gets its own read-only key.
+
+```bash
+[ -f ~/.ssh/haru_deploy ] || ssh-keygen -t ed25519 -N "" -C "haru-deploy@vps" -f ~/.ssh/haru_deploy
+cat >> ~/.ssh/config <<'CFG'
+Host github-haru
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/haru_deploy
+  IdentitiesOnly yes
+CFG
+chmod 600 ~/.ssh/config
+cat ~/.ssh/haru_deploy.pub
+```
+
+Copy the line it prints (it starts with `ssh-ed25519`; this is the **public** key, safe to
+copy). On GitHub open the HARU repository → **Settings** → **Deploy keys** → **Add deploy
+key**: title `OVH VPS`, paste the key, leave **Allow write access unticked**, **Add key**. Then:
+
+```bash
+ssh -o StrictHostKeyChecking=accept-new -T github-haru 2>&1 | head -1
+git clone github-haru:hashenkottegoda/HARU.git ~/HARU && cd ~/HARU && git log --oneline -1
+```
+
+Check: "successfully authenticated" and the latest commit line.
+
+## 5. Create the settings and start HARU
+
+```bash
+cd ~/HARU
+bash scripts/init-server-env.sh https://haru.lecturenoteai.space
+bash scripts/deploy.sh
+```
+
+The first build takes several minutes. Check: `✔ HARU Admin is running.`
+
+Then create your admin login (it asks for your name, email and a password of at least 12
+characters; the password isn't shown while you type):
+
+```bash
+docker compose -f docker-compose.prod.yml exec app pnpm admin:create
+docker compose -f docker-compose.prod.yml exec app pnpm -s health http://127.0.0.1:3000
+```
+
+Check: `✔ Created the admin…`, and all four health checks `✔`.
+
+Also save the secrets in your password manager: `cat ~/HARU/.env` shows them (only you can
+read this file). Don't paste them anywhere else.
+
+## 6. Add HARU to Caddy
+
+HARU gets its own file; the Caddyfile gets one `import` line at the end. Caddy checks the new
+configuration before it's used, and a reload keeps the lecture site running.
+
+```bash
+cd ~/HARU
+sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-haru
+sudo cp deploy/haru.caddy /etc/caddy/haru.caddy
+grep -q '^import /etc/caddy/haru.caddy$' /etc/caddy/Caddyfile \
+  || printf '\nimport /etc/caddy/haru.caddy\n' | sudo tee -a /etc/caddy/Caddyfile >/dev/null
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+```
+
+Check: `Valid configuration`. Then, after a minute (Caddy gets the HTTPS certificate):
+
+```bash
+curl -sI https://haru.lecturenoteai.space/login | head -1
+curl -sI https://lecturenoteai.space/ | head -1
+```
+
+Check: both lines say `HTTP/2 200` (or a redirect for the lecture site, as before).
+
+If validation fails, nothing changed; to undo anyway:
+`sudo cp /etc/caddy/Caddyfile.before-haru /etc/caddy/Caddyfile && sudo systemctl reload caddy`.
+
+**Lecture repo:** add the same line, `import /etc/caddy/haru.caddy`, at the end of that
+repository's `deploy/Caddyfile`, so installing it again later keeps HARU.
+
+## 7. Daily off-site backups (Cloudflare R2, free up to 10 GB)
+
+In the Cloudflare dashboard: **R2 Object Storage** → **Create bucket** named `haru-backups`
+(private, the default). Then **R2** → **Manage API tokens** → **Create API token**: permission
+**Object Read & Write**, limited to the bucket `haru-backups`. Keep the page open: it shows an
+**Access Key ID**, a **Secret Access Key** and an **endpoint** (`https://<id>.r2.cloudflarestorage.com`).
+
+On the server (the values are typed at prompts, so they don't land in the shell history):
+
+```bash
+sudo apt-get install -y rclone
+read -rp "Access Key ID: " R2_ID; read -rsp "Secret Access Key: " R2_SECRET; echo
+read -rp "Endpoint (https://…r2.cloudflarestorage.com): " R2_ENDPOINT
+rclone config create haru-offsite s3 provider=Cloudflare access_key_id="$R2_ID" \
+  secret_access_key="$R2_SECRET" endpoint="$R2_ENDPOINT" acl=private no_check_bucket=true >/dev/null
+unset R2_ID R2_SECRET R2_ENDPOINT
+cd ~/HARU && bash scripts/offsite-backup.sh
+```
+
+Check: `✔ Copied haru-… off-site`. Then schedule it every night at 02:00 Sri Lanka time
+(20:30 UTC):
+
+```bash
+echo '30 20 * * * ubuntu cd /home/ubuntu/HARU && bash scripts/offsite-backup.sh >> backups/backup.log 2>&1' \
+  | sudo tee /etc/cron.d/haru-backup >/dev/null
+cat /etc/cron.d/haru-backup
+```
+
+## 8. Final checks
+
+A restore drill on the server, into a scratch database (your data isn't touched):
+
+```bash
+cd ~/HARU
+docker compose -f docker-compose.prod.yml exec -T db createdb -U haru haru_restore_check
+RESTORE_DATABASE_NAME=haru_restore_check RESTORE_IMAGE_DIR=/tmp/haru-restore-check \
+  bash scripts/restore.sh "$(ls -d backups/haru-* | sort | tail -n 1)" --yes
+docker compose -f docker-compose.prod.yml exec -T db dropdb -U haru haru_restore_check
+rm -rf /tmp/haru-restore-check
+```
+
+Check: `✔ Restored …`.
+
+From **your Mac**, in the HARU project folder (checks HTTPS, headers, and that the app and
+database ports are closed to the internet):
+
+```bash
+bash scripts/smoke.sh https://haru.lecturenoteai.space 51.79.222.104
+```
+
+Check: `✔ All checks passed.` Finally, reboot once to prove everything comes back by itself:
+`sudo reboot`, wait two minutes, then open https://haru.lecturenoteai.space and sign in on
+your phone and your computer.
+
+## Updating HARU later
+
+After new commits are pushed to GitHub:
+
+```bash
+cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh
+```
+
+`deploy.sh` takes a backup first, rebuilds, applies any database migrations and restarts HARU.
+The lecture app isn't touched. If the new Caddy file changed (`deploy/haru.caddy`), repeat the
+`cp` and `validate` lines of step 6.
+
+## Useful commands
+
+| What | Command (in `~/HARU`) |
+|---|---|
+| Status | `docker compose -f docker-compose.prod.yml ps` |
+| App logs | `docker compose -f docker-compose.prod.yml logs --tail 100 app` |
+| Restart the app | `docker compose -f docker-compose.prod.yml restart app` |
+| Reset a password | `docker compose -f docker-compose.prod.yml exec app pnpm admin:create --reset` |
+| Backup now | `bash scripts/offsite-backup.sh` |
+| Restore | see `docs/OPERATIONS.md` §5 (stop the app first: `… stop app`) |
+
+## Removing HARU from the server
+
+Only if you ever want it gone (take a backup first; this deletes the database):
+
+```bash
+cd ~/HARU && docker compose -f docker-compose.prod.yml down -v
+sudo sed -i '/^import \/etc\/caddy\/haru.caddy$/d' /etc/caddy/Caddyfile
+sudo rm /etc/caddy/haru.caddy /etc/cron.d/haru-backup && sudo systemctl reload caddy
+```

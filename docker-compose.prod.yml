@@ -1,0 +1,68 @@
+# HARU Admin in production (M12, docs/DEPLOYMENT.md). Run from the repo folder on the server:
+#   docker compose -f docker-compose.prod.yml up -d
+# Reads POSTGRES_PASSWORD, BETTER_AUTH_SECRET and BETTER_AUTH_URL from .env (never committed).
+# Nothing here is reachable from the internet: the app listens on 127.0.0.1:3000 for Caddy,
+# and the database has no published port at all.
+name: haru-prod
+
+x-app: &app
+  build: .
+  image: haru-admin:latest
+  env_file: .env
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgresql://haru:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/haru
+    IMAGE_STORAGE_DIR: storage/cookie-images
+  volumes:
+    # Cookie type images live on the host (repo folder storage/), so scripts/backup.sh can copy
+    # them and they survive every rebuild.
+    - ./storage:/app/storage
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: haru
+      POSTGRES_DB: haru
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - haru-prod-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U haru -d haru"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Applies pending migrations, then exits. The app starts only after it succeeds.
+  migrate:
+    <<: *app
+    command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  haru-prod-pgdata:
