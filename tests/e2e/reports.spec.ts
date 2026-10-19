@@ -50,7 +50,9 @@ async function seedSessions(name: string, bakedOn: string) {
   const prisma = createTestPrisma();
   try {
     const admin = await prisma.user.findUniqueOrThrow({ where: { email: SHARED_ADMIN.email } });
-    const flourName = `Flour ${name}`;
+    // A long name with no break points: every report must still fit a phone (C3 found two that
+    // didn't).
+    const flourName = `Flour${"Chocolatechipwalnut".repeat(4)} ${name}`;
     const flour = await prisma.ingredient.create({
       data: {
         name: flourName,

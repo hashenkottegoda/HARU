@@ -21,7 +21,7 @@ const columns: Column<CookieCostRow>[] = [
     key: "type",
     header: "Cookie type",
     cell: (row) => (
-      <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="inline-flex max-w-full flex-wrap items-center gap-2">
         <span className="wrap-anywhere">{row.recipeName}</span>
         {row.reversed && <ReversedBadge />}
       </span>

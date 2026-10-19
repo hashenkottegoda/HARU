@@ -13,11 +13,11 @@ export function SessionCell({
   reversed: boolean;
 }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
+    <span className="inline-flex max-w-full flex-wrap items-center gap-2">
       <Link
         href={`/baking/${id}`}
         prefetch={false}
-        className="font-semibold text-primary-strong underline-offset-4 hover:underline"
+        className="min-w-0 font-semibold wrap-anywhere text-primary-strong underline-offset-4 hover:underline"
       >
         Baking on {formatDay(bakedOn)}
       </Link>

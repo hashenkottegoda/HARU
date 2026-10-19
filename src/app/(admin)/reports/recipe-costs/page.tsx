@@ -24,11 +24,11 @@ const columns: Column<VersionCostRow>[] = [
     key: "version",
     header: "Recipe version",
     cell: (row) => (
-      <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="inline-flex max-w-full flex-wrap items-center gap-2">
         <Link
           href={`/recipes/${row.recipeId}/versions/${row.versionId}`}
           prefetch={false}
-          className="font-semibold text-primary-strong underline-offset-4 hover:underline"
+          className="min-w-0 font-semibold wrap-anywhere text-primary-strong underline-offset-4 hover:underline"
         >
           {row.recipeName} v{row.versionNumber}
         </Link>
