@@ -1,17 +1,37 @@
-# HARU Admin site for Caddy (M12, docs/DEPLOYMENT.md). Installed as /etc/caddy/haru.caddy and
-# pulled into /etc/caddy/Caddyfile with one line: import /etc/caddy/haru.caddy
-# Caddy gets and renews the HTTPS certificate itself. The app's own security headers (CSP etc.)
-# pass through; HSTS is added here because only this layer knows the site is HTTPS.
+# HARU sites for Caddy (M12, ARCH D-50, docs/DEPLOYMENT.md). Installed as /etc/caddy/haru.caddy
+# and pulled into /etc/caddy/Caddyfile with one line: import /etc/caddy/haru.caddy
+# Caddy gets and renews the HTTPS certificates itself. HSTS is added here because only this
+# layer knows the sites are HTTPS.
+
+# Public coming-soon site (static files, docker-compose.prod.yml service `site`). It has no
+# scripts, forms or cookies, so its policy allows only its own files and Google Fonts.
 haruinternational.com {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		-Server
+	}
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3001
+}
+
+www.haruinternational.com {
+	redir https://haruinternational.com{uri} permanent
+}
+
+# HARU Admin. The app sets its own security headers (CSP etc.) and noindex; the header below
+# also keeps search engines away from files that have no HTML, such as images.
+admin.haruinternational.com {
 	# Cookie type images are at most 2 MB; anything much larger is refused before the app.
 	request_body {
 		max_size 3MB
 	}
 	header Strict-Transport-Security "max-age=31536000"
+	header X-Robots-Tag "noindex, nofollow"
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3000
-}
-
-www.haruinternational.com {
-	redir https://haruinternational.com{uri} permanent
 }

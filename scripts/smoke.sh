@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks a running HARU Admin from the outside (M12, docs/DEPLOYMENT.md). Read-only.
 #
-#   bash scripts/smoke.sh https://haru.lecturenoteai.space [server-ip]
+#   bash scripts/smoke.sh https://admin.haruinternational.com [server-ip]
 #
 # With the server's IP it also checks that the app and database ports are closed to the
 # internet (only Caddy on 80/443 may answer).

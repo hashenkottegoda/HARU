@@ -1,16 +1,23 @@
 # HARU Admin: Deployment (OVH VPS)
 
-Step-by-step setup of HARU Admin at **https://haru.lecturenoteai.space** on the OVH VPS that
+Step-by-step setup of HARU Admin at **https://admin.haruinternational.com** on the OVH VPS that
 already runs `lecturenoteai.space` (M12). Every step is a block to copy into the server's
 terminal; each ends with a check. Don't skip ahead: if a check fails, stop and ask.
 
 How it fits on the server:
 
 ```
-Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space      → 127.0.0.1:8000 (lecture app, unchanged)
-                             └─ haru.lecturenoteai.space → 127.0.0.1:3000 (HARU app container)
-                                                              └─ PostgreSQL 16 container (no port)
+Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space         → 127.0.0.1:8000 (lecture app, unchanged)
+                             ├─ haruinternational.com       → 127.0.0.1:3001 (public site, nginx container)
+                             ├─ www.haruinternational.com   → redirect to haruinternational.com
+                             └─ admin.haruinternational.com → 127.0.0.1:3000 (HARU app container)
+                                                                └─ PostgreSQL 16 container (no port)
 ```
+
+- The public coming-soon site is the repo's `site/` folder (static files, no scripts, forms or
+  cookies; ARCH D-50). It's served by the `site` container, so a `git pull` updates it. Google
+  may index it; the admin sends `noindex` on every response.
+- DNS (Cloudflare, **DNS only**/grey cloud): A records `@`, `www` and `admin` → `51.79.222.104`.
 
 - HARU runs in Docker (`docker-compose.prod.yml`): the app and its own database. Nothing of
   HARU is reachable from the internet except through Caddy.
@@ -111,7 +118,7 @@ Check: "successfully authenticated" and the latest commit line.
 
 ```bash
 cd ~/HARU
-bash scripts/init-server-env.sh https://haru.lecturenoteai.space
+bash scripts/init-server-env.sh https://admin.haruinternational.com
 bash scripts/deploy.sh
 ```
 
@@ -147,7 +154,7 @@ sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo sy
 Check: `Valid configuration`. Then, after a minute (Caddy gets the HTTPS certificate):
 
 ```bash
-curl -sI https://haru.lecturenoteai.space/login | head -1
+curl -sI https://admin.haruinternational.com/login | head -1
 curl -sI https://lecturenoteai.space/ | head -1
 ```
 
@@ -208,11 +215,11 @@ From **your Mac**, in the HARU project folder (checks HTTPS, headers, and that t
 database ports are closed to the internet):
 
 ```bash
-bash scripts/smoke.sh https://haru.lecturenoteai.space 51.79.222.104
+bash scripts/smoke.sh https://admin.haruinternational.com 51.79.222.104
 ```
 
 Check: `✔ All checks passed.` Finally, reboot once to prove everything comes back by itself:
-`sudo reboot`, wait two minutes, then open https://haru.lecturenoteai.space and sign in on
+`sudo reboot`, wait two minutes, then open https://admin.haruinternational.com and sign in on
 your phone and your computer.
 
 ## Updating HARU later
@@ -246,6 +253,34 @@ cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh
 `deploy.sh` takes a backup first, rebuilds, applies any database migrations and restarts HARU.
 The lecture app isn't touched. If the new Caddy file changed (`deploy/haru.caddy`), repeat the
 `cp` and `validate` lines of step 6; the automatic deploy doesn't do this (it has no `sudo`).
+
+## Moving the admin to admin.haruinternational.com (2026-10-19)
+
+One-time change from `haruinternational.com` (admin) to the layout above. Do the DNS step
+first: Caddy can't get a certificate for a name that doesn't point at the server yet.
+
+1. Cloudflare → `haruinternational.com` → DNS → **Add record**: type `A`, name `admin`, IPv4
+   `51.79.222.104`, proxy **off** (grey cloud). Check from your Mac until it prints the IP:
+   `dig +short admin.haruinternational.com`.
+2. On the server (the automatic deploy has usually pulled and started the `site` container
+   already; running it again is harmless):
+
+   ```bash
+   cd ~/HARU && git pull --ff-only
+   sudo cp /etc/caddy/haru.caddy /etc/caddy/haru.caddy.before-admin
+   cp .env .env.before-admin
+   sed -i 's#^BETTER_AUTH_URL=.*#BETTER_AUTH_URL=https://admin.haruinternational.com#' .env
+   bash scripts/deploy.sh
+   sudo cp deploy/haru.caddy /etc/caddy/haru.caddy
+   sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+   ```
+
+3. From your Mac: `bash scripts/smoke.sh https://admin.haruinternational.com 51.79.222.104`
+   (all `✔`), open https://haruinternational.com (the public page) and sign in again at
+   https://admin.haruinternational.com (login cookies belong to one address).
+
+To undo: copy `haru.caddy.before-admin` back to `/etc/caddy/haru.caddy` and `.env.before-admin`
+to `.env`, reload Caddy and run `bash scripts/deploy.sh`.
 
 ## Useful commands
 
