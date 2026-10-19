@@ -4,6 +4,10 @@
 # on the command line, so passwords don't show up in `ps` or in shell history. The tools run on
 # this machine when installed (any host), or inside the local Docker Compose `db` container
 # (local databases only), which has the matching PostgreSQL 16 client.
+#
+# Production (M12): with HARU_COMPOSE_FILE set (in .env on the server, e.g.
+# docker-compose.prod.yml), the tools run inside that file's `db` container and connect over its
+# local socket as its own user, so no database password is needed on the host (and no Node).
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -20,6 +24,27 @@ env_value() {
   elif [[ -f "$ROOT_DIR/.env" ]]; then
     sed -n -E "s/^${name}=[\"']?([^\"']*)[\"']?[[:space:]]*$/\1/p" "$ROOT_DIR/.env" | tail -n 1
   fi
+}
+
+# The production Compose file, or empty for the normal URL mode.
+compose_file() {
+  env_value HARU_COMPOSE_FILE
+}
+
+# Picks the database to work on: the URL's (exported as PG* variables), or in Compose mode the
+# container's database `name` (default haru).
+use_target_database() {
+  local url="$1" name="${2:-}"
+  if [[ -n "$(compose_file)" ]]; then
+    [[ -f "$ROOT_DIR/$(compose_file)" ]] || die "HARU_COMPOSE_FILE names a file that doesn't exist."
+    PGHOST="the db container"
+    PGDATABASE="${name:-haru}"
+    [[ "$PGDATABASE" =~ ^[a-z_][a-z0-9_]*$ ]] || die "The database name must be lower-case letters, digits and _."
+    export PGDATABASE
+    unset PGUSER PGPASSWORD PGPORT PGSSLMODE
+    return
+  fi
+  use_database_url "$url"
 }
 
 # Splits a postgresql:// URL into PG* variables (exported). Prisma's `schema` parameter is
@@ -59,7 +84,10 @@ is_local_host() {
 pg_tool() {
   local tool="$1"
   shift
-  if command -v "$tool" >/dev/null 2>&1; then
+  if [[ -n "$(compose_file)" ]]; then
+    docker compose -f "$ROOT_DIR/$(compose_file)" exec -T -e PGDATABASE db \
+      sh -c 'PGUSER="$POSTGRES_USER" exec "$@"' sh "$tool" "$@"
+  elif command -v "$tool" >/dev/null 2>&1; then
     "$tool" "$@"
   elif is_local_host && docker compose -f "$ROOT_DIR/docker-compose.yml" ps --status running db 2>/dev/null | grep -q db; then
     # Inside the container the server is on its own port 5432, whatever the host maps it to.

@@ -4,10 +4,11 @@
 #   scripts/restore.sh <backup-folder> [--yes]
 #
 # The target database is RESTORE_DATABASE_URL if set, otherwise DATABASE_URL (environment, or
-# else .env). Images go to RESTORE_IMAGE_DIR if set, otherwise IMAGE_STORAGE_DIR; images that
-# are already there are moved aside, not deleted. Restore into an empty database, or into the
-# database the backup came from: tables are replaced by the backup's copies in one transaction,
-# so a failed restore leaves the database as it was. Stop the app while restoring.
+# else .env); on the server, RESTORE_DATABASE_NAME in the Compose container (default haru).
+# Images go to RESTORE_IMAGE_DIR if set, otherwise IMAGE_STORAGE_DIR; images that are already
+# there are moved aside, not deleted. Restore into an empty database, or into the database the
+# backup came from: tables are replaced by the backup's copies in one transaction, so a failed
+# restore leaves the database as it was. Stop the app while restoring.
 set -euo pipefail
 source "$(dirname "$0")/pg-common.sh"
 umask 077
@@ -25,7 +26,9 @@ done
 
 target_url="$(env_value RESTORE_DATABASE_URL)"
 [[ -n "$target_url" ]] || target_url="$(env_value DATABASE_URL)"
-use_database_url "$target_url"
+# On the server (HARU_COMPOSE_FILE set) the target is a database in the Compose container:
+# RESTORE_DATABASE_NAME, default haru.
+use_target_database "$target_url" "$(env_value RESTORE_DATABASE_NAME)"
 images="$(env_value RESTORE_IMAGE_DIR)"
 if [[ -n "$images" ]]; then
   [[ "$images" = /* ]] || images="$ROOT_DIR/$images"

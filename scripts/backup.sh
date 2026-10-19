@@ -3,7 +3,8 @@
 #
 #   scripts/backup.sh [output-folder]      default: backups/
 #
-# Reads DATABASE_URL and IMAGE_STORAGE_DIR from the environment, or else from .env. Writes
+# Reads DATABASE_URL and IMAGE_STORAGE_DIR from the environment, or else from .env. On the
+# server (HARU_COMPOSE_FILE set) it dumps the Compose database instead (scripts/pg-common.sh). Writes
 # backups/haru-<UTC time>/ with database.dump (pg_dump custom format), images.tar.gz and
 # SHA256SUMS. Backups hold business data: keep them private and copy them off this machine.
 set -euo pipefail
@@ -11,7 +12,7 @@ source "$(dirname "$0")/pg-common.sh"
 umask 077
 
 out_root="${1:-$ROOT_DIR/backups}"
-use_database_url "$(env_value DATABASE_URL)"
+use_target_database "$(env_value DATABASE_URL)"
 images="$(image_dir)"
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
