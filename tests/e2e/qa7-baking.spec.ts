@@ -89,7 +89,8 @@ async function fillAndSave(page: Page, name: string, ovenMinutes: string) {
   await type.selectOption({ label: versionOption(name) });
   await expect(page.getByRole("textbox", { name: "Cookies produced" }).first()).toHaveValue("12");
   await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page).toHaveURL(/\/baking\/[0-9a-f-]{36}$/);
+  // A save writes to the database; under the 4-width load it can take longer than 5 s (C3).
+  await expect(page).toHaveURL(/\/baking\/[0-9a-f-]{36}$/, { timeout: 15_000 });
   return page.url().split("/").pop() ?? "";
 }
 

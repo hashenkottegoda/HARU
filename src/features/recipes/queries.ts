@@ -147,14 +147,16 @@ export type RecipeVersionView = {
   cost: RecipeCost;
 };
 
-/** One version, read-only, with its lines and its cost at today's prices. */
-export async function getRecipeVersion(versionId: string): Promise<RecipeVersionView | null> {
-  const row = await db.recipeVersion.findUnique({
-    where: { id: versionId },
-    select: { ...versionSelect, recipe: { select: { name: true, currentVersionId: true } } },
-  });
-  if (!row) return null;
-  const costed = costVersion(row, await loadCosts([row]));
+const viewSelect = {
+  ...versionSelect,
+  recipe: { select: { name: true, currentVersionId: true, archivedAt: true } },
+} satisfies Prisma.RecipeVersionSelect;
+
+function toView(
+  row: Prisma.RecipeVersionGetPayload<{ select: typeof viewSelect }>,
+  costs: Map<string, UnitCostEstimate>,
+): RecipeVersionView {
+  const costed = costVersion(row, costs);
   return {
     id: row.id,
     recipeId: row.recipeId,
@@ -175,6 +177,37 @@ export async function getRecipeVersion(versionId: string): Promise<RecipeVersion
     lines: costed.lines,
     cost: costed.cost,
   };
+}
+
+/** One version, read-only, with its lines and its cost at today's prices. */
+export async function getRecipeVersion(versionId: string): Promise<RecipeVersionView | null> {
+  const row = await db.recipeVersion.findUnique({ where: { id: versionId }, select: viewSelect });
+  if (!row) return null;
+  return toView(row, await loadCosts([row]));
+}
+
+/**
+ * Every version that can be picked for a new baking item (not archived, of a cookie type that
+ * isn't archived), plus `keepIds` (versions a draft already uses, whatever their state), with
+ * today's costs. Two queries however many versions there are.
+ */
+export async function listPickableVersions(
+  keepIds: readonly string[] = [],
+): Promise<(RecipeVersionView & { recipeArchived: boolean })[]> {
+  const rows = await db.recipeVersion.findMany({
+    where: {
+      OR: [
+        { archivedAt: null, recipe: { archivedAt: null, currentVersionId: { not: null } } },
+        { id: { in: [...keepIds] } },
+      ],
+    },
+    select: viewSelect,
+  });
+  const costs = await loadCosts(rows);
+  return rows.map((row) => ({
+    ...toView(row, costs),
+    recipeArchived: row.recipe.archivedAt !== null,
+  }));
 }
 
 export type CookieTypeRow = {

@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { stockAndCost, stockLevels } from "@/features/inventory/queries";
-import { getCookieType, getRecipeVersion, listCookieTypes } from "@/features/recipes/queries";
+import { getRecipeVersion, listPickableVersions } from "@/features/recipes/queries";
 import { getOvenRate } from "@/features/settings/queries";
 import { dateToDay, dayToDate } from "@/lib/dates";
 import { Decimal } from "@/lib/decimal";
@@ -489,25 +489,15 @@ export type SessionEditorData = {
 export async function getSessionEditorData(
   options: { ovenRate?: string; keepVersionIds?: readonly string[] } = {},
 ): Promise<SessionEditorData> {
-  const types = (await listCookieTypes()).filter((type) => type.currentVersion);
-  const ids: string[] = [];
-  for (const type of types) {
-    const detail = await getCookieType(type.id);
-    for (const version of detail?.versions ?? []) if (!version.archived) ids.push(version.id);
-  }
-  for (const id of options.keepVersionIds ?? []) if (!ids.includes(id)) ids.push(id);
   const versions: EditorVersion[] = [];
-  for (const id of ids) {
-    const version = await getRecipeVersion(id);
-    if (!version) continue;
-    const typeArchived = !types.some((type) => type.id === version.recipeId);
+  for (const version of await listPickableVersions(options.keepVersionIds)) {
     versions.push({
       id: version.id,
       recipeId: version.recipeId,
       recipeName: version.recipeName,
       versionNumber: version.versionNumber,
       isCurrent: version.isCurrent,
-      archived: version.archived || typeArchived,
+      archived: version.archived || version.recipeArchived,
       baseDoughG: version.baseDoughG,
       standardCookieWeightG: version.standardCookieWeightG,
       expectedYield: version.expectedYield,
