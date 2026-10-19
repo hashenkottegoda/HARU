@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasNoNul } from "@/lib/names";
 
 // ARCHITECTURE §9: passwords need at least 12 characters. 128 is Better Auth's default maximum.
 export const PASSWORD_MIN_LENGTH = 12;
@@ -31,7 +32,12 @@ export type LoginInput = z.infer<typeof loginSchema>;
 
 /** `pnpm admin:create`: a new admin, or a password reset for an existing one. */
 export const adminCredentialsSchema = z.object({
-  name: z.string().trim().min(1, "Enter a name").max(100, "Name is too long"),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a name")
+    .max(100, "Name is too long")
+    .refine(hasNoNul, "Name can't contain a NUL character"),
   email,
   password: z
     .string()
