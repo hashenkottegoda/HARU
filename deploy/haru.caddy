@@ -15,8 +15,3 @@ haruinternational.com {
 www.haruinternational.com {
 	redir https://haruinternational.com{uri} permanent
 }
-
-# Old address, kept so bookmarks keep working.
-haru.lecturenoteai.space {
-	redir https://haruinternational.com{uri} permanent
-}
