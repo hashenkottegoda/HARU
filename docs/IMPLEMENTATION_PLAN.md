@@ -1,6 +1,6 @@
 # HARU Admin: Implementation Plan
 
-> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 and M6 done 2026-10-18 (QA'd, verified; checkpoint C1 passed; `69f6b67`…`c0a8af0`). M7 and M8 done 2026-10-19 (QA'd, verified; checkpoint C2 passed; uncommitted). Next: M9 + M10 (one round).** See "Progress log" at the end.
+> Status: **approved 2026-10-18. M0 done (`9178a59`, re-verified). M1 done (`5b1d085`). M2, M3 and M4 done 2026-10-18 (`71ba7e6`…`512f575`). M5 and M6 done 2026-10-18 (QA'd, verified; checkpoint C1 passed; `69f6b67`…`c0a8af0`). M7 and M8 done 2026-10-19 (QA'd, verified; checkpoint C2 passed). M9 and M10 done 2026-10-19 (one round, combined QA; uncommitted). Next: M11 + checkpoint C3.** See "Progress log" at the end.
 
 > **Testing rule (owner-approved 2026-10-18, revised 2026-10-19):** each milestone is one delivery round with targeted tests (unit, integration, new/changed e2e specs at 360 and 1280). Each milestone ends with `pnpm verify` and one independent QA pass (full for M8, one combined pass for M9 + M10, with C3 for M11); after QA fixes only the affected tests re-run. The full e2e suite (`pnpm test:e2e`, 4 widths) runs only at checkpoints: C1 after M6 (passed 2026-10-18), C2 after M8 (+ the one security review; passed 2026-10-19), C3 at M11. Progress: one short entry per milestone.
 > Work on one milestone at a time, in order. A milestone is done only when every acceptance criterion is met, its tests exist and pass, and `pnpm verify` (+ `pnpm test:e2e` for UI milestones) has been run with the output seen. Mark a milestone done here with the date and the commit hash.
@@ -286,6 +286,8 @@ Required tests
 
 ## M9: Dashboard
 
+> **Done 2026-10-19 (with M10, one round; QA'd, verified; uncommitted).** Dashboard: quick actions, summary figures (ingredients, low stock, stock value, sessions and cookies this month and all time, confirmed only), low-stock list, estimated cost per cookie by type, 5 recent sessions, logo welcome state; phone "Record bake" opens `/baking/new`. Reads in `reports/queries.ts` (D-47). Tests: `tests/integration/reports/reports.test.ts` (dashboard vs direct queries), e2e `reports.spec.ts` (4 widths, quick actions, 44 px targets).
+
 **Goal:** the at-a-glance home screen from plan §3.
 
 Tasks
@@ -304,6 +306,8 @@ Required tests
 ---
 
 ## M10: Reports
+
+> **Done 2026-10-19 (with M9).** `/reports` and the 8 report pages, each with a date range (URL, bad values = all time, backwards swapped), `ResponsiveTable`, reversed sessions badged and out of totals (D-47). Tests: one hand-worked fixture reconciled with the ledger and session records (`reports.test.ts`, 18), `schemas.test.ts` (5), e2e every report at 360 and 1920 (overflow + axe). `pnpm verify` passed (983 unit, 580 integration, build). Combined QA (`reports.qa9.test.ts`, `qa9-reports.spec.ts` incl. hostile URL params) found D1 (medium: price changes compared across pack sizes, not per option), D2 (medium: dashboard stock value left out archived ingredients still holding stock) and D3 (low: cost-per-cookie report didn't list reversed sessions); all fixed, plus "this month" now the whole calendar month. After fixes: reports integration 20, e2e `reports` + `qa9-reports` at 4 widths (13 passed), lint, typecheck, build.
 
 **Goal:** the reports listed in plan §8. Read-only.
 
