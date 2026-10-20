@@ -10,9 +10,8 @@ How it fits on the server:
 Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space         → 127.0.0.1:8000 (lecture app, unchanged)
                              ├─ harucookies.com             → 127.0.0.1:3001 (public site, nginx container)
                              ├─ www.harucookies.com         → redirect to harucookies.com
-                             ├─ admin.harucookies.com       → 127.0.0.1:3000 (HARU app container)
-                             │                                  └─ PostgreSQL 16 container (no port)
-                             └─ the earlier domain (ARCH D-52) → 410 Gone
+                             └─ admin.harucookies.com       → 127.0.0.1:3000 (HARU app container)
+                                                                └─ PostgreSQL 16 container (no port)
 ```
 
 - The public coming-soon site is the repo's `site/` folder (static files, no scripts, forms or
@@ -282,8 +281,7 @@ take a few minutes to get the certificates for a newly registered domain; it ret
 3. From your Mac: `bash scripts/smoke.sh https://admin.harucookies.com 51.79.222.104`
    (all `✔`), open https://harucookies.com (the public page) and sign in again at
    https://admin.harucookies.com (login cookies belong to one address).
-4. The earlier domain (D-52): in its Cloudflare DNS, delete the `admin` A record and keep `@`,
-   `www` and the Search Console TXT record. Its addresses should answer `410`.
+4. The earlier addresses (D-52): delete their DNS records that point at the server.
 5. Google: `docs/SEO.md` §5.
 
 To undo: copy `haru.caddy.before-harucookies` back to `/etc/caddy/haru.caddy` and `.env.before-harucookies`

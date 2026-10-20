@@ -82,8 +82,8 @@ later, add that account as an owner in each tool, then remove the old one.
 ## 5. Moving to harucookies.com (2026-10-20, ARCH D-51, D-52)
 
 The site moved to `harucookies.com` so that the address matches the brand. It starts fresh on
-Google: the earlier domain is kept for a separate site, so it doesn't redirect here and answers
-`410 Gone` until then. Server steps: `docs/DEPLOYMENT.md`, "Moving to harucookies.com". Owner's
+Google: the earlier domain is managed separately (ARCH D-52) and doesn't redirect here. Server
+steps: `docs/DEPLOYMENT.md`, "Moving to harucookies.com". Owner's
 steps in Google's tools, once `https://harucookies.com` loads:
 
 1. **Search Console → Add property → Domain** `harucookies.com`. Google shows a
@@ -91,9 +91,8 @@ steps in Google's tools, once `https://harucookies.com` loads:
    TXT record on `@`, then click **Verify**.
 2. In the new property: **Sitemaps** → submit `https://harucookies.com/sitemap.xml`, then
    **URL inspection** → `https://harucookies.com/` → **Test live URL** → **Request indexing**.
-3. In the earlier domain's property: **Sitemaps** → remove its sitemap, then **Removals → New
-   request → Remove all URLs with this prefix** with that domain's home address. Don't use
-   *Change of address*. Keep the property and its TXT record for the separate site.
+3. Remove the earlier domain's property (**Settings → Remove property**). Don't use *Change of
+   address*.
 4. **Google Business Profile → Edit profile → Contact → Website:** `https://harucookies.com`.
 5. **Rich Results Test** (https://search.google.com/test/rich-results) on
    `https://harucookies.com/`: a valid `Bakery` with the logo.

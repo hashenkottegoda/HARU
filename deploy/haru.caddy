@@ -35,10 +35,3 @@ admin.harucookies.com {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3000
 }
-
-# The earlier domain (D-52). It's kept for a separate site later and has no link to HARU
-# Cookies: until then every address answers 410 Gone, so Google drops the old page.
-haruinternational.com, www.haruinternational.com {
-	header X-Robots-Tag "noindex"
-	respond 410
-}
