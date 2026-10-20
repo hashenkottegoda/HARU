@@ -287,6 +287,42 @@ take a few minutes to get the certificates for a newly registered domain; it ret
 To undo: copy `haru.caddy.before-harucookies` back to `/etc/caddy/haru.caddy` and `.env.before-harucookies`
 to `.env`, reload Caddy and run `bash scripts/deploy.sh`.
 
+## Automatic email replies (Gmail Apps Script, ARCH D-53)
+
+Customers who write to `orders@harucookies.com` get a short automatic "we've received your
+message" reply. Cloudflare keeps forwarding every email to Gmail as before; a free Google
+Apps Script in that Gmail account sends the reply from `orders@` to the address in the email's
+`From` line (not the `SRS0=…` address Gmail's own auto-replies use), once per conversation.
+Nothing on the server, in Cloudflare or in DNS changes. The code is
+`deploy/gmail-auto-reply.gs`; its top part explains what it skips.
+
+Before you start: Gmail → Settings → **Accounts and Import** → *Send mail as* must list
+`orders@harucookies.com` (it does if your manual replies come from it). Turn off Gmail's
+vacation responder and any filter that sends a template, so customers don't get two replies.
+
+1. Signed in to the Gmail account that receives the mail, open https://script.google.com →
+   **New project**, name it `HARU auto-reply`. Replace the contents of `Code.gs` with
+   `deploy/gmail-auto-reply.gs` and press **Save**.
+2. Test first. In the file, put a second email address of your own (not this Gmail account,
+   whose mail is never answered) in `TEST_SENDERS`, e.g. `"me.test@gmail.com",`, and keep
+   `TEST_MODE = true`. Save.
+3. Choose `setup` in the function menu → **Run**. Google asks for permission: **Review
+   permissions** → your account → *Google hasn't verified this app* → **Advanced** → **Go to
+   HARU auto-reply** → **Allow** (it's your own script). Check: the log says `Set up.
+   TEST_MODE=true`, and Gmail has the labels `HARU/auto-replied` and `HARU/auto-skipped`.
+4. From the test address, email `orders@harucookies.com`. Within about a minute the test
+   address gets the reply from `HARU Cookies <orders@harucookies.com>`, and the email in
+   Gmail is labelled `HARU/auto-replied`. Send a second email in the same conversation: no
+   second reply. Script editor → **Executions** shows each run and any error.
+5. Go live: set `TEST_MODE = false`, save, and run `setup` again (it starts counting from
+   now, so earlier emails are never answered).
+
+The reply is the designed HTML email in `replyHtml_()` (logo from `site/brand/email-logo.png`) plus the same text
+in `REPLY_TEXT` for apps that show plain text; change both together. The Instagram, Facebook and
+WhatsApp buttons appear once their links are filled in at the top. Save after a change (no
+need to run `setup`, except after changing `CHECK_EVERY_MINUTES`). To stop, run `stop`.
+Limits: at most one reply per customer address a day and 80 replies a day (Gmail allows 100).
+
 ## Useful commands
 
 | What | Command (in `~/HARU`) |
