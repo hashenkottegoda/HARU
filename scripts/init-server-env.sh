@@ -2,7 +2,7 @@
 # Creates the server's .env for docker-compose.prod.yml with new random secrets (M12,
 # docs/DEPLOYMENT.md). Prints no secret. Refuses to overwrite an existing .env.
 #
-#   bash scripts/init-server-env.sh https://admin.haruinternational.com
+#   bash scripts/init-server-env.sh https://admin.harucookies.com
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077

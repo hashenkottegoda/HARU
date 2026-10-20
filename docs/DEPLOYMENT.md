@@ -1,6 +1,6 @@
 # HARU Admin: Deployment (OVH VPS)
 
-Step-by-step setup of HARU Admin at **https://admin.haruinternational.com** on the OVH VPS that
+Step-by-step setup of HARU Admin at **https://admin.harucookies.com** on the OVH VPS that
 already runs `lecturenoteai.space` (M12). Every step is a block to copy into the server's
 terminal; each ends with a check. Don't skip ahead: if a check fails, stop and ask.
 
@@ -8,17 +8,21 @@ How it fits on the server:
 
 ```
 Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space         → 127.0.0.1:8000 (lecture app, unchanged)
-                             ├─ haruinternational.com       → 127.0.0.1:3001 (public site, nginx container)
-                             ├─ www.haruinternational.com   → redirect to haruinternational.com
-                             └─ admin.haruinternational.com → 127.0.0.1:3000 (HARU app container)
-                                                                └─ PostgreSQL 16 container (no port)
+                             ├─ harucookies.com             → 127.0.0.1:3001 (public site, nginx container)
+                             ├─ www.harucookies.com         → redirect to harucookies.com
+                             ├─ admin.harucookies.com       → 127.0.0.1:3000 (HARU app container)
+                             │                                  └─ PostgreSQL 16 container (no port)
+                             └─ (www., admin.)haruinternational.com → redirect to the same
+                                                                address on harucookies.com
 ```
 
 - The public coming-soon site is the repo's `site/` folder (static files, no scripts, forms or
   cookies; ARCH D-50). It's served by the `site` container, so a `git pull` updates it. Google
   may index it; the admin sends `noindex` on every response. SEO setup and upkeep: `docs/SEO.md`.
-- DNS (Cloudflare, **DNS only**/grey cloud): A records `@`, `www` and `admin` → `51.79.222.104`,
-  plus the Google Search Console `google-site-verification` TXT record on `@` (keep it).
+- DNS (Cloudflare, **DNS only**/grey cloud), the same in both domains, `harucookies.com` and
+  the old `haruinternational.com` (its redirects need it): A records `@`, `www` and `admin` →
+  `51.79.222.104`, plus the Google Search Console `google-site-verification` TXT record on `@`
+  (keep it).
 
 - HARU runs in Docker (`docker-compose.prod.yml`): the app and its own database. Nothing of
   HARU is reachable from the internet except through Caddy.
@@ -119,7 +123,7 @@ Check: "successfully authenticated" and the latest commit line.
 
 ```bash
 cd ~/HARU
-bash scripts/init-server-env.sh https://admin.haruinternational.com
+bash scripts/init-server-env.sh https://admin.harucookies.com
 bash scripts/deploy.sh
 ```
 
@@ -155,7 +159,7 @@ sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo sy
 Check: `Valid configuration`. Then, after a minute (Caddy gets the HTTPS certificate):
 
 ```bash
-curl -sI https://admin.haruinternational.com/login | head -1
+curl -sI https://admin.harucookies.com/login | head -1
 curl -sI https://lecturenoteai.space/ | head -1
 ```
 
@@ -216,11 +220,11 @@ From **your Mac**, in the HARU project folder (checks HTTPS, headers, and that t
 database ports are closed to the internet):
 
 ```bash
-bash scripts/smoke.sh https://admin.haruinternational.com 51.79.222.104
+bash scripts/smoke.sh https://admin.harucookies.com 51.79.222.104
 ```
 
 Check: `✔ All checks passed.` Finally, reboot once to prove everything comes back by itself:
-`sudo reboot`, wait two minutes, then open https://admin.haruinternational.com and sign in on
+`sudo reboot`, wait two minutes, then open https://admin.harucookies.com and sign in on
 your phone and your computer.
 
 ## Updating HARU later
@@ -255,32 +259,36 @@ cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh
 The lecture app isn't touched. If the new Caddy file changed (`deploy/haru.caddy`), repeat the
 `cp` and `validate` lines of step 6; the automatic deploy doesn't do this (it has no `sudo`).
 
-## Moving the admin to admin.haruinternational.com (2026-10-19)
+## Moving to harucookies.com (2026-10-20)
 
-One-time change from `haruinternational.com` (admin) to the layout above. Do the DNS step
-first: Caddy can't get a certificate for a name that doesn't point at the server yet.
+One-time change from `haruinternational.com` to the layout above (ARCH D-51). Do the DNS step
+first: Caddy can't get a certificate for a name that doesn't point at the server yet. Keep all
+of the old domain's DNS records: its redirects need them.
 
-1. Cloudflare → `haruinternational.com` → DNS → **Add record**: type `A`, name `admin`, IPv4
-   `51.79.222.104`, proxy **off** (grey cloud). Check from your Mac until it prints the IP:
-   `dig +short admin.haruinternational.com`.
-2. On the server (the automatic deploy has usually pulled and started the `site` container
-   already; running it again is harmless):
+1. Cloudflare → `harucookies.com` → DNS: A records `@`, `www` and `admin` → `51.79.222.104`,
+   proxy **off** (grey cloud). Check from your Mac until each prints the IP:
+   `for h in harucookies.com www.harucookies.com admin.harucookies.com; do dig +short $h; done`.
+2. On the server (the automatic deploy has usually pulled the new site files already; running
+   it again is harmless):
 
    ```bash
    cd ~/HARU && git pull --ff-only
-   sudo cp /etc/caddy/haru.caddy /etc/caddy/haru.caddy.before-admin
-   cp .env .env.before-admin
-   sed -i 's#^BETTER_AUTH_URL=.*#BETTER_AUTH_URL=https://admin.haruinternational.com#' .env
+   sudo cp /etc/caddy/haru.caddy /etc/caddy/haru.caddy.before-harucookies
+   cp .env .env.before-harucookies
+   sed -i 's#^BETTER_AUTH_URL=.*#BETTER_AUTH_URL=https://admin.harucookies.com#' .env
    bash scripts/deploy.sh
    sudo cp deploy/haru.caddy /etc/caddy/haru.caddy
    sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
    ```
 
-3. From your Mac: `bash scripts/smoke.sh https://admin.haruinternational.com 51.79.222.104`
-   (all `✔`), open https://haruinternational.com (the public page) and sign in again at
-   https://admin.haruinternational.com (login cookies belong to one address).
+3. From your Mac: `bash scripts/smoke.sh https://admin.harucookies.com 51.79.222.104`
+   (all `✔`), open https://harucookies.com (the public page) and sign in again at
+   https://admin.harucookies.com (login cookies belong to one address). Then check the
+   redirects: `curl -sI https://haruinternational.com/robots.txt | grep -i '^location'` should
+   print `https://harucookies.com/robots.txt`.
+4. Google: `docs/SEO.md` §5.
 
-To undo: copy `haru.caddy.before-admin` back to `/etc/caddy/haru.caddy` and `.env.before-admin`
+To undo: copy `haru.caddy.before-harucookies` back to `/etc/caddy/haru.caddy` and `.env.before-harucookies`
 to `.env`, reload Caddy and run `bash scripts/deploy.sh`.
 
 ## Useful commands

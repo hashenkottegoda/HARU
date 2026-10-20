@@ -128,7 +128,7 @@ in place, most important first; M13 in the plan proposes closing gaps 1–4.
 ### Open gaps (to fix)
 
 1. **No alerts.** Nobody is told if the site goes down or a nightly backup fails. Fix: a free
-   uptime monitor on `https://admin.haruinternational.com/login` that emails the owner, and a
+   uptime monitor on `https://admin.harucookies.com/login` that emails the owner, and a
    check-in ping (e.g. healthchecks.io) at the end of `scripts/offsite-backup.sh`, which emails
    when a night's ping doesn't arrive.
 2. **SSH accepts password logins.** Anyone on the internet can try to guess the `ubuntu`

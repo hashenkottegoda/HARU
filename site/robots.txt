@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://haruinternational.com/sitemap.xml
+Sitemap: https://harucookies.com/sitemap.xml
