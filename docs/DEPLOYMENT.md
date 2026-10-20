@@ -323,6 +323,20 @@ WhatsApp buttons appear once their links are filled in at the top. Save after a 
 need to run `setup`, except after changing `CHECK_EVERY_MINUTES`). To stop, run `stop`.
 Limits: at most one reply per customer address a day and 80 replies a day (Gmail allows 100).
 
+**Where it runs (live since 2026-10-20):** Apps Script project `HARU auto-reply` in
+`haruinternational.cookies@gmail.com` (https://script.google.com), `TEST_MODE = false`, checked
+every minute. The repo file is the source; the live copy differs only in `TEST_MODE`.
+
+- To change it: edit `deploy/gmail-auto-reply.gs`, then paste the whole file into `Code.gs`, set
+  `TEST_MODE = false` and save.
+- Is it running? **Triggers** shows one `processInbox`, every minute; **Executions** shows a run
+  each minute that logs `New emails to orders@harucookies.com: …`. The trigger's
+  *Failure notification* is set to *Notify me immediately*.
+- To test again from an address that already got a reply today: **Project Settings → Script
+  Properties**, delete `state` (keep `startedAt`), then send a new email.
+- The logo in the reply is loaded from `https://harucookies.com/brand/email-logo.png`; keep
+  that file in `site/brand/`.
+
 ## Useful commands
 
 | What | Command (in `~/HARU`) |
