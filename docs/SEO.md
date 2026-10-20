@@ -15,24 +15,22 @@ ARCH D-50.
 | Description: "Freshly baked cookies, irresistible flavours, and something sweet worth sharing." | `<meta name="description">` | The grey text under the headline (Google may rewrite it per search) |
 | Share preview: same title and description, plus a 1200×630 image | `og:*` and `twitter:card` tags, `site/images/og.jpg` | What WhatsApp, Facebook and others show when the link is shared |
 | Business data: `Bakery` with name, logo, images, Sri Lanka, LKR and the three flavours | `<script type="application/ld+json">` | Lets Google understand the business and its products |
-| One address: `www`, `http` and the old `haruinternational.com` redirect to `https://harucookies.com/`, plus a canonical tag | `deploy/haru.caddy`, `<link rel="canonical">` | Google counts one site, not several |
+| One address: `www` and `http` redirect to `https://harucookies.com/`, plus a canonical tag | `deploy/haru.caddy`, `<link rel="canonical">` | Google counts one site, not four |
 | `robots.txt` (everything allowed) and `sitemap.xml` (the home page) | `site/robots.txt`, `site/sitemap.xml` | Tells Google it may index the site and where the pages are |
 | Fast, mobile-friendly page | WebP images of 60–170 KB with sizes set, lazy-loaded below the fold, no scripts | Speed and mobile use are ranking factors |
 | Alt text on every image, one `h1`, sections with `h2`/`h3` | `site/index.html` | Accessibility, and Google reads it as content |
 | A real 404 page marked `noindex` | `site/404.html` | Broken links land somewhere useful and aren't indexed |
 | Admin hidden from Google | The app's `noindex` plus `X-Robots-Tag: noindex, nofollow` on `admin.harucookies.com` | Business data must never appear in search |
 
-### In Google's tools (owner, 2026-10-19)
+### In Google's tools (owner)
 
-- **Google Search Console:** a Domain property `haruinternational.com`, verified by a
+- **Google Search Console:** a Domain property `harucookies.com`, verified by a
   `google-site-verification=…` TXT record in Cloudflare DNS (**don't delete it**, or the
-  verification is lost). The sitemap `https://haruinternational.com/sitemap.xml` was submitted
-  (a Domain property needs the full address), the live URL test passed and indexing was requested.
-  On the move to `harucookies.com` it gets a second Domain property, set up the same way (§5).
+  verification is lost), with the sitemap `https://harucookies.com/sitemap.xml` submitted (a
+  Domain property needs the full address). Set up on the move (§5).
 - **Google Business Profile:** "HARU Cookies", category Bakery, a service-area business (no
-  address shown), website `https://haruinternational.com` (change it to
-  `https://harucookies.com`, §5). The verification video was submitted on 2026-10-19 and is
-  waiting for Google's review.
+  address shown), website `https://harucookies.com` (§5). The verification video was submitted
+  on 2026-10-19 and is waiting for Google's review.
 
 Both are in the owner's Google account. To hand them to someone else or to a business account
 later, add that account as an owner in each tool, then remove the old one.
@@ -40,7 +38,7 @@ later, add that account as an owner in each tool, then remove the old one.
 ## 2. Checking progress
 
 - **Is the site on Google?** Search `site:harucookies.com`. Expected within a few days to a few
-  weeks of the move (§5); until then Google may still show `haruinternational.com`.
+  weeks of the move (§5).
 - **Search Console:** *URL inspection* (paste `https://harucookies.com/`) should change
   from "URL is unknown to Google" to "URL is on Google". *Sitemaps* should show **Success**.
   *Performance* shows searches and clicks once there's traffic.
@@ -81,26 +79,23 @@ later, add that account as an owner in each tool, then remove the old one.
   Cloudflare Email Routing or a mail provider. This is a DNS change only: keep the Search Console
   TXT record.
 
-## 5. Moving to harucookies.com (2026-10-20, ARCH D-51)
+## 5. Moving to harucookies.com (2026-10-20, ARCH D-51, D-52)
 
-The site moved from `haruinternational.com` so that the address matches the brand. Every old
-address answers with a 301 redirect to the same path on `harucookies.com` (`deploy/haru.caddy`),
-which passes Google's existing entry and any links to the new domain. Server steps:
-`docs/DEPLOYMENT.md`, "Moving to harucookies.com". Owner's steps in Google's tools, once
-`https://harucookies.com` loads and the old address redirects:
+The site moved to `harucookies.com` so that the address matches the brand. It starts fresh on
+Google: the earlier domain is kept for a separate site, so it doesn't redirect here and answers
+`410 Gone` until then. Server steps: `docs/DEPLOYMENT.md`, "Moving to harucookies.com". Owner's
+steps in Google's tools, once `https://harucookies.com` loads:
 
 1. **Search Console → Add property → Domain** `harucookies.com`. Google shows a
    `google-site-verification=…` TXT value: add it in Cloudflare → `harucookies.com` → DNS as a
-   TXT record on `@`, then click **Verify**. Keep the old property and its TXT record.
+   TXT record on `@`, then click **Verify**.
 2. In the new property: **Sitemaps** → submit `https://harucookies.com/sitemap.xml`, then
    **URL inspection** → `https://harucookies.com/` → **Test live URL** → **Request indexing**.
-3. In the **old** property (`haruinternational.com`): **Settings → Change of address** → pick
-   `harucookies.com` → **Validate & update**. Google checks the redirect and moves the site over
-   about 180 days.
+3. In the earlier domain's property: **Sitemaps** → remove its sitemap, then **Removals → New
+   request → Remove all URLs with this prefix** with that domain's home address. Don't use
+   *Change of address*. Keep the property and its TXT record for the separate site.
 4. **Google Business Profile → Edit profile → Contact → Website:** `https://harucookies.com`.
 5. **Rich Results Test** (https://search.google.com/test/rich-results) on
    `https://harucookies.com/`: a valid `Bakery` with the logo.
-6. Change the address anywhere else it was given out (social bios, WhatsApp Business).
-
-Keep `haruinternational.com` registered, with its DNS records and redirects, for at least a
-year, so old links and search results keep working.
+6. Use `harucookies.com` everywhere the address is given out (social bios, WhatsApp Business,
+   packaging).

@@ -36,12 +36,9 @@ admin.harucookies.com {
 	reverse_proxy 127.0.0.1:3000
 }
 
-# The old domain (D-51). Every address keeps its path, so old links and Google's entries move
-# to the new site. Keep these while haruinternational.com is registered.
+# The earlier domain (D-52). It's kept for a separate site later and has no link to HARU
+# Cookies: until then every address answers 410 Gone, so Google drops the old page.
 haruinternational.com, www.haruinternational.com {
-	redir https://harucookies.com{uri} permanent
-}
-
-admin.haruinternational.com {
-	redir https://admin.harucookies.com{uri} permanent
+	header X-Robots-Tag "noindex"
+	respond 410
 }

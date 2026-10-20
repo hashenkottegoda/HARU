@@ -12,15 +12,13 @@ Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space         → 12
                              ├─ www.harucookies.com         → redirect to harucookies.com
                              ├─ admin.harucookies.com       → 127.0.0.1:3000 (HARU app container)
                              │                                  └─ PostgreSQL 16 container (no port)
-                             └─ (www., admin.)haruinternational.com → redirect to the same
-                                                                address on harucookies.com
+                             └─ the earlier domain (ARCH D-52) → 410 Gone
 ```
 
 - The public coming-soon site is the repo's `site/` folder (static files, no scripts, forms or
   cookies; ARCH D-50). It's served by the `site` container, so a `git pull` updates it. Google
   may index it; the admin sends `noindex` on every response. SEO setup and upkeep: `docs/SEO.md`.
-- DNS (Cloudflare, **DNS only**/grey cloud), the same in both domains, `harucookies.com` and
-  the old `haruinternational.com` (its redirects need it): A records `@`, `www` and `admin` →
+- DNS (Cloudflare, **DNS only**/grey cloud): A records `@`, `www` and `admin` →
   `51.79.222.104`, plus the Google Search Console `google-site-verification` TXT record on `@`
   (keep it).
 
@@ -261,9 +259,9 @@ The lecture app isn't touched. If the new Caddy file changed (`deploy/haru.caddy
 
 ## Moving to harucookies.com (2026-10-20)
 
-One-time change from `haruinternational.com` to the layout above (ARCH D-51). Do the DNS step
-first: Caddy can't get a certificate for a name that doesn't point at the server yet. Keep all
-of the old domain's DNS records: its redirects need them.
+One-time change from the earlier domain to the layout above (ARCH D-51, D-52). Do the DNS step
+first: Caddy can't get a certificate for a name that doesn't point at the server yet. Caddy may
+take a few minutes to get the certificates for a newly registered domain; it retries by itself.
 
 1. Cloudflare → `harucookies.com` → DNS: A records `@`, `www` and `admin` → `51.79.222.104`,
    proxy **off** (grey cloud). Check from your Mac until each prints the IP:
@@ -283,10 +281,10 @@ of the old domain's DNS records: its redirects need them.
 
 3. From your Mac: `bash scripts/smoke.sh https://admin.harucookies.com 51.79.222.104`
    (all `✔`), open https://harucookies.com (the public page) and sign in again at
-   https://admin.harucookies.com (login cookies belong to one address). Then check the
-   redirects: `curl -sI https://haruinternational.com/robots.txt | grep -i '^location'` should
-   print `https://harucookies.com/robots.txt`.
-4. Google: `docs/SEO.md` §5.
+   https://admin.harucookies.com (login cookies belong to one address).
+4. The earlier domain (D-52): in its Cloudflare DNS, delete the `admin` A record and keep `@`,
+   `www` and the Search Console TXT record. Its addresses should answer `410`.
+5. Google: `docs/SEO.md` §5.
 
 To undo: copy `haru.caddy.before-harucookies` back to `/etc/caddy/haru.caddy` and `.env.before-harucookies`
 to `.env`, reload Caddy and run `bash scripts/deploy.sh`.
