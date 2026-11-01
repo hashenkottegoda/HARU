@@ -318,8 +318,11 @@ vacation responder and any filter that sends a template, so customers don't get 
    now, so earlier emails are never answered).
 
 The reply is the designed HTML email in `replyHtml_()` (logo from `site/brand/email-logo.png`) plus the same text
-in `REPLY_TEXT` for apps that show plain text; change both together. The Instagram, Facebook and
-WhatsApp buttons appear once their links are filled in at the top. Save after a change (no
+in `REPLY_TEXT` for apps that show plain text; change both together. The signature is the box
+sticker's layout as a small card (logo and "Your Cookie Moment", a rose line, then phone, email,
+website, Instagram and Facebook with the sticker's icons). A row appears only when its setting at
+the top is set; Facebook shows the page name and becomes a link once `FACEBOOK_URL` is filled in.
+Save after a change (no
 need to run `setup`, except after changing `CHECK_EVERY_MINUTES`). To stop, run `stop`.
 Limits: at most one reply per customer address a day and 80 replies a day (Gmail allows 100).
 
@@ -334,8 +337,9 @@ every minute. The repo file is the source; the live copy differs only in `TEST_M
   *Failure notification* is set to *Notify me immediately*.
 - To test again from an address that already got a reply today: **Project Settings → Script
   Properties**, delete `state` (keep `startedAt`), then send a new email.
-- The logo in the reply is loaded from `https://harucookies.com/brand/email-logo.png`; keep
-  that file in `site/brand/`.
+- The logo and contact icons in the reply are loaded from `https://harucookies.com/brand/`
+  (`email-logo.png` and `email/*.png`, made by `pnpm icons`); keep those files in `site/brand/`
+  and deploy the site before pasting a script that uses new ones.
 
 ## Useful commands
 

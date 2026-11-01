@@ -41,13 +41,20 @@ const MAX_THREADS_PER_RUN = 20;
 const LABEL_REPLIED = "HARU/auto-replied";
 const LABEL_SKIPPED = "HARU/auto-skipped";
 
-// Signature card. A button is shown only when its link is filled in.
+// Signature: the box sticker's layout as a small card. A contact row is shown only when its
+// value is set; Facebook shows the page name, linked once FACEBOOK_URL is filled in.
+const TAGLINE = "Your Cookie Moment";
+const PHONE = "077 448 8163";
+const PHONE_LINK = "tel:+94774488163";
 const WEBSITE_URL = "https://harucookies.com";
+const INSTAGRAM_HANDLE = "@harucookies.co";
+const INSTAGRAM_URL = "https://www.instagram.com/harucookies.co/";
+const FACEBOOK_NAME = "Haru Cookies";
+const FACEBOOK_URL = ""; // the page's link, e.g. https://www.facebook.com/<page>
 // Loaded from the website: Gmail's phone apps show attached images apart from the text.
+// The contact icons come from `pnpm icons` (site/brand/email/).
 const LOGO_URL = "https://harucookies.com/brand/email-logo.png";
-const INSTAGRAM_URL = "";
-const FACEBOOK_URL = "";
-const WHATSAPP_URL = ""; // e.g. https://wa.me/94771234567 (country code, no + or spaces)
+const ICON_URL = "https://harucookies.com/brand/email/";
 
 // Plain-text version, for email apps that don't show the designed one. No emoji: Apps Script
 // garbles them into "??" (in the designed version they're written as HTML codes instead).
@@ -68,11 +75,15 @@ const REPLY_TEXT = [
   "Team HARU Cookies",
   "",
   "--",
-  "HARU Cookies - Freshly baked cookies, irresistible flavours, and something sweet worth sharing.",
+  `HARU Cookies - ${TAGLINE}`,
+  PHONE ? `Phone: ${PHONE}` : null,
   `Email: ${ORDERS_ADDRESS}`,
   `Web: ${WEBSITE_URL}`,
-  "Home-baked in Sri Lanka - Gift-ready",
-].join("\n");
+  INSTAGRAM_URL ? `Instagram: ${INSTAGRAM_HANDLE} (${INSTAGRAM_URL})` : null,
+  FACEBOOK_URL ? `Facebook: ${FACEBOOK_NAME} (${FACEBOOK_URL})` : null,
+]
+  .filter((line) => line !== null) // unset contact rows
+  .join("\n");
 
 /**
  * The designed version. Email apps only understand tables and inline styles. One column, so
@@ -86,31 +97,29 @@ function replyHtml_() {
     pinkHeart: "&#128151;",
     sparkles: "&#10024;",
     cookie: "&#127850;",
-    redHeart: "&#10084;&#65039;",
   };
-  const pink = "#C2416B";
-  const pinkStrong = "#9A2E52"; // pink text on the blush buttons (6.36:1)
+  const brown = "#753418"; // logo chocolate
+  const rose = "#E76B8D"; // logo rose: divider and icons only (too light for text)
+  const cream = "#FEF7EC"; // logo cream
   const font = "Arial,Helvetica,sans-serif";
-  const label = `font:bold 12px/1.4 ${font};letter-spacing:2px;color:${pink};`;
   const p = `margin:0 0 16px;font:15px/1.6 ${font};color:#2B2B2B;`;
-  const buttons = [
-    ["Instagram", INSTAGRAM_URL],
-    ["Facebook", FACEBOOK_URL],
-    ["WhatsApp", WHATSAPP_URL],
-  ]
-    .filter(([, url]) => url)
-    .map(
-      ([name, url]) =>
-        `<a href="${url}" style="display:inline-block;margin:0 6px 8px 0;padding:8px 16px;` +
-        `border:1px solid #F3C6D3;border-radius:20px;background:#FBEDE6;color:${pinkStrong};` +
-        `font:bold 14px/1 ${font};text-decoration:none;">${name}</a>`,
-    )
-    .join("");
-  const buttonRow = buttons ? `<tr><td style="padding:0 20px 12px;">${buttons}</td></tr>` : "";
-  const detail = (name, value, href) =>
-    `<tr><td valign="top" style="${label}padding:3px 10px 3px 0;white-space:nowrap;">${name}</td>` +
-    `<td style="font:14px/1.4 ${font};padding:3px 0;white-space:nowrap;">` +
-    `<a href="${href}" style="color:#2B2B2B;text-decoration:none;">${value}</a></td></tr>`;
+  const row = (icon, label, text, href) => {
+    if (!text) return "";
+    const value = href
+      ? `<a href="${href}" style="color:${brown};text-decoration:none;">${text}</a>`
+      : text;
+    return (
+      `<tr><td valign="middle" style="padding:3px 7px 3px 0;"><img src="${ICON_URL}${icon}.png" width="22" height="22" alt="${label}" style="display:block;width:22px;height:22px;border:0;"></td>` +
+      `<td valign="middle" style="padding:3px 0;font:13px/1.3 ${font};color:${brown};white-space:nowrap;">${value}</td></tr>`
+    );
+  };
+  const contacts = [
+    row("phone", "Phone", PHONE, PHONE_LINK),
+    row("email", "Email", ORDERS_ADDRESS, `mailto:${ORDERS_ADDRESS}`),
+    row("web", "Website", WEBSITE_URL.replace("https://", "www."), WEBSITE_URL),
+    row("instagram", "Instagram", INSTAGRAM_HANDLE, INSTAGRAM_URL),
+    row("facebook", "Facebook", FACEBOOK_NAME, FACEBOOK_URL),
+  ].join("");
   return `<div style="max-width:600px;">
 <p style="${p}">Hi there, sweet friend! ${e.hearts}</p>
 <p style="${p}">Thank you for reaching out to <b>HARU Cookies</b>! We're so happy you're here.</p>
@@ -119,23 +128,19 @@ function replyHtml_() {
 <p style="${p}">We're a small, home-baked business in Sri Lanka, and every message, order, and bit of love means so much to us. Thank you for being part of our sweet little journey! ${e.pinkHeart}</p>
 <p style="${p}">We'll be in touch soon. Until then, stay sweet! ${e.sparkles}</p>
 <p style="${p}margin-bottom:28px;">With love,<br><b>Team HARU Cookies ${e.cookie}</b></p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;border:1px solid #F3C6D3;border-radius:16px;border-collapse:separate;background:#FEF7EC;">
-<tr><td style="padding:18px 20px 10px;">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td valign="middle" style="padding-right:14px;"><img src="${LOGO_URL}" width="72" height="72" alt="HARU Cookies" style="display:block;width:72px;height:72px;border:0;"></td>
-<td valign="middle"><div style="${label}font-size:13px;margin-bottom:6px;">HARU COOKIES</div>
-<div style="font:italic 14px/1.45 ${font};color:#7A4A3A;">Freshly baked cookies, irresistible flavours, and something sweet worth sharing.</div></td>
-</tr></table>
-</td></tr>
-<tr><td style="padding:4px 20px 12px;">
+<table role="presentation" cellpadding="0" cellspacing="0" style="border:2px solid ${brown};border-radius:6px;border-collapse:separate;background:${cream};"><tr>
+<td valign="middle" align="center" style="width:96px;padding:10px 4px 10px 10px;">
+<img src="${LOGO_URL}" width="88" height="98" alt="HARU Cookies" style="display:block;width:88px;height:98px;margin:0 auto;border:0;">
+<div style="margin-top:2px;font:italic bold 12px/1.3 'Courier New',Courier,monospace;color:${brown};">${TAGLINE}</div>
+</td>
+<td valign="middle" style="padding:10px 10px 10px 8px;">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-left:2px solid ${rose};padding-left:8px;">
 <table role="presentation" cellpadding="0" cellspacing="0">
-${detail("EMAIL", ORDERS_ADDRESS, `mailto:${ORDERS_ADDRESS}`)}
-${detail("WEB", WEBSITE_URL.replace("https://", ""), WEBSITE_URL)}
+${contacts}
 </table>
-</td></tr>
-${buttonRow}
-<tr><td align="center" style="padding:10px 12px;border-top:1px solid #F3C6D3;border-radius:0 0 16px 16px;background:#FBE4EA;font:bold 13px/1.4 ${font};color:#7A4A3A;">${e.redHeart} Home-baked in Sri Lanka &middot; Gift&#8209;ready ${e.redHeart}</td></tr>
-</table>
+</td></tr></table>
+</td>
+</tr></table>
 </div>`;
 }
 
