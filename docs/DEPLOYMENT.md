@@ -317,11 +317,15 @@ vacation responder and any filter that sends a template, so customers don't get 
 5. Go live: set `TEST_MODE = false`, save, and run `setup` again (it starts counting from
    now, so earlier emails are never answered).
 
-The reply is the designed HTML email in `replyHtml_()` (logo from `site/brand/email-badge.png`) plus the same text
-in `REPLY_TEXT` for apps that show plain text; change both together. The signature is the box
-sticker's layout as a small card (logo and "Your Cookie Moment", a rose line, then phone, email,
-website, Instagram and Facebook with the sticker's icons). A row appears only when its setting at
-the top is set; Facebook shows the page name and becomes a link once `FACEBOOK_URL` is filled in.
+The reply is the designed HTML email in `replyHtml_()` plus the same text in `REPLY_TEXT` for
+apps that show plain text; change both together. The signature is the box sticker's layout as a
+small card (logo and "Your Cookie Moment", a rose line, then phone, email, website, Instagram and
+Facebook with the sticker's icons). It is made of images (`site/brand/email/card-*.png`, drawn by
+`scripts/email-signature.ts` when you run `pnpm icons`), because Gmail's dark mode recolours HTML
+backgrounds and text but not images, so the card looks the same in light and dark mode. Each
+contact row is its own image and link; Facebook becomes a link once `FACEBOOK_URL` is filled in.
+To change a contact, edit it in `scripts/email-signature.ts` and in the script's settings, run
+`pnpm icons`, deploy the site, raise `CARD_VERSION` and paste the script again.
 Save after a change (no
 need to run `setup`, except after changing `CHECK_EVERY_MINUTES`). To stop, run `stop`.
 Limits: at most one reply per customer address a day and 80 replies a day (Gmail allows 100).
@@ -337,12 +341,12 @@ every minute. The repo file is the source; the live copy differs only in `TEST_M
   *Failure notification* is set to *Notify me immediately*.
 - To test again from an address that already got a reply today: **Project Settings → Script
   Properties**, delete `state` (keep `startedAt`), then send a new email.
-- The logo and contact icons in the reply are loaded from `https://harucookies.com/brand/`
-  (`email-badge.png` and `email/*.png`, made by `pnpm icons`; `email-logo.png` is only kept for
-  replies sent before 2026-11-01). Keep those files in `site/brand/` and deploy the site before
-  pasting a script that uses new ones. Gmail caches images by URL, so when you replace one, add
-  or raise a `?v=` number on its URL in the script and paste the script again; otherwise Gmail
-  keeps showing its cached copy of the old image.
+- The signature card is loaded from `https://harucookies.com/brand/email/` (`card-*.png`, made
+  by `pnpm icons`). Deploy the site before pasting a script that uses new images. Gmail caches
+  images by URL, so raise `CARD_VERSION` in the script whenever the card images change; otherwise
+  Gmail keeps showing its cached copy. The older `email-logo.png`, `email-badge.png` and
+  `email/{phone,email,web,instagram,facebook}.png` are no longer generated and are only kept so
+  replies already sent keep their images.
 
 ## Useful commands
 

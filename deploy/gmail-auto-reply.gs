@@ -41,8 +41,10 @@ const MAX_THREADS_PER_RUN = 20;
 const LABEL_REPLIED = "HARU/auto-replied";
 const LABEL_SKIPPED = "HARU/auto-skipped";
 
-// Signature: the box sticker's layout as a small card. A contact row is shown only when its
-// value is set; Facebook shows the page name, linked once FACEBOOK_URL is filled in.
+// Signature: the box sticker's layout as a small card, made of images by `pnpm icons`
+// (scripts/email-signature.ts) so it looks the same in light and dark mode. The text on the card
+// is drawn into the images: change a contact there and here (links and plain-text reply) together.
+// Facebook shows the page name, linked once FACEBOOK_URL is filled in.
 const TAGLINE = "Your Cookie Moment";
 const PHONE = "077 448 8163";
 const PHONE_LINK = "tel:+94774488163";
@@ -51,12 +53,10 @@ const INSTAGRAM_HANDLE = "@harucookies.co";
 const INSTAGRAM_URL = "https://www.instagram.com/harucookies.co/";
 const FACEBOOK_NAME = "Haru Cookies";
 const FACEBOOK_URL = ""; // the page's link, e.g. https://www.facebook.com/<page>
-// Loaded from the website: Gmail's phone apps show attached images apart from the text.
-// The badge and contact icons come from `pnpm icons` (site/brand/). Gmail keeps its own copy of
-// every image URL, so add or raise a ?v= number whenever an image changes, or the old copy
-// keeps showing.
-const LOGO_URL = "https://harucookies.com/brand/email-badge.png";
-const ICON_URL = "https://harucookies.com/brand/email/";
+// Loaded from the website (site/brand/email/card-*.png). Gmail keeps its own copy of every image
+// URL, so raise CARD_VERSION whenever the card images change, or the old copy keeps showing.
+const CARD_URL = "https://harucookies.com/brand/email/";
+const CARD_VERSION = 1;
 
 // Plain-text version, for email apps that don't show the designed one. No emoji: Apps Script
 // garbles them into "??" (in the designed version they're written as HTML codes instead).
@@ -100,28 +100,24 @@ function replyHtml_() {
     sparkles: "&#10024;",
     cookie: "&#127850;",
   };
-  const brown = "#753418"; // logo chocolate
-  const rose = "#E76B8D"; // logo rose: divider and icons only (too light for text)
-  const cream = "#FEF7EC"; // logo cream
   const font = "Arial,Helvetica,sans-serif";
   const p = `margin:0 0 16px;font:15px/1.6 ${font};color:#2B2B2B;`;
-  const row = (icon, label, text, href) => {
-    if (!text) return "";
-    const value = href
-      ? `<a href="${href}" style="color:${brown};text-decoration:none;">${text}</a>`
-      : text;
-    return (
-      `<tr><td valign="middle" style="padding:3px 7px 3px 0;"><img src="${ICON_URL}${icon}.png" width="22" height="22" alt="${label}" style="display:block;width:22px;height:22px;border:0;"></td>` +
-      `<td valign="middle" style="padding:3px 0;font:13px/1.3 ${font};color:${brown};white-space:nowrap;">${value}</td></tr>`
-    );
-  };
-  const contacts = [
-    row("phone", "Phone", PHONE, PHONE_LINK),
-    row("email", "Email", ORDERS_ADDRESS, `mailto:${ORDERS_ADDRESS}`),
-    row("web", "Website", WEBSITE_URL.replace("https://", "www."), WEBSITE_URL),
-    row("instagram", "Instagram", INSTAGRAM_HANDLE, INSTAGRAM_URL),
-    row("facebook", "Facebook", FACEBOOK_NAME, FACEBOOK_URL),
-  ].join("");
+  // The card's slices; sizes in CSS px, as drawn by scripts/email-signature.ts.
+  const img = (file, width, height, alt) =>
+    `<img src="${CARD_URL}card-${file}.png?v=${CARD_VERSION}" width="${width}" height="${height}" alt="${alt}" style="display:block;width:${width}px;height:${height}px;border:0;">`;
+  const rows = [
+    ["phone", 36, PHONE, PHONE_LINK],
+    ["email", 26, ORDERS_ADDRESS, `mailto:${ORDERS_ADDRESS}`],
+    ["web", 26, WEBSITE_URL.replace("https://", "www."), WEBSITE_URL],
+    ["instagram", 26, INSTAGRAM_HANDLE, INSTAGRAM_URL],
+    ["facebook", 36, `Facebook: ${FACEBOOK_NAME}`, FACEBOOK_URL],
+  ]
+    .map(([file, height, alt, href]) => {
+      const image = img(file, 197, height, alt);
+      return href ? `<a href="${href}" style="display:block;">${image}</a>` : image;
+    })
+    .join("");
+  const cell = "padding:0;line-height:0;font-size:0;";
   return `<div style="max-width:600px;">
 <p style="${p}">Hi there, sweet friend! ${e.hearts}</p>
 <p style="${p}">Thank you for reaching out to <b>HARU Cookies</b>! We're so happy you're here.</p>
@@ -130,18 +126,9 @@ function replyHtml_() {
 <p style="${p}">We're a small, home-baked business in Sri Lanka, and every message, order, and bit of love means so much to us. Thank you for being part of our sweet little journey! ${e.pinkHeart}</p>
 <p style="${p}">We'll be in touch soon. Until then, stay sweet! ${e.sparkles}</p>
 <p style="${p}margin-bottom:28px;">With love,<br><b>Team HARU Cookies ${e.cookie}</b></p>
-<table role="presentation" cellpadding="0" cellspacing="0" style="border:2px solid ${brown};border-radius:6px;border-collapse:separate;background:${cream};"><tr>
-<td valign="middle" align="center" style="width:104px;padding:8px 2px 10px 8px;">
-<img src="${LOGO_URL}" width="104" height="104" alt="HARU Cookies" style="display:block;width:104px;height:104px;margin:0 auto;border:0;">
-<div style="margin-top:4px;font:italic bold 12px/1.3 'Courier New',Courier,monospace;color:${brown};">${TAGLINE}</div>
-</td>
-<td valign="middle" style="padding:10px 10px 10px 8px;">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-left:2px solid ${rose};padding-left:8px;">
-<table role="presentation" cellpadding="0" cellspacing="0">
-${contacts}
-</table>
-</td></tr></table>
-</td>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>
+<td valign="top" style="${cell}">${img("logo", 131, 150, `HARU Cookies - ${TAGLINE}`)}</td>
+<td valign="top" style="${cell}">${rows}</td>
 </tr></table>
 </div>`;
 }
