@@ -30,7 +30,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
         className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r bg-card px-4 py-6 lg:flex print:hidden"
       >
         <Link href="/" className="flex items-center gap-3 rounded-lg px-2 py-1">
-          <BrandLogo size="sm" decorative eager />
+          <BrandLogo variant="mark" size="sm" decorative eager />
           <span className="font-heading text-xl font-semibold">HARU Cookies</span>
         </Link>
         <NavList />
@@ -47,7 +47,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
           aria-label="HARU Cookies, dashboard"
           className="flex size-12 items-center justify-center rounded-full"
         >
-          <BrandLogo size="sm" decorative eager />
+          <BrandLogo variant="mark" size="sm" decorative eager />
         </Link>
         <NavDrawer triggerLabel="Expand menu" footer={account} />
         <NavList variant="rail" />
@@ -57,7 +57,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
         {/* Phone top bar */}
         <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-2 md:hidden print:hidden">
           <NavDrawer footer={account} />
-          <BrandLogo size="sm" eager />
+          <BrandLogo variant="mark" size="sm" eager />
           <p className="min-w-0 truncate font-heading text-lg font-semibold">
             <CurrentSectionTitle />
           </p>
@@ -82,7 +82,7 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
             <li key={label}>
               <Link
                 href={href}
-                className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold hover:bg-accent"
+                className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold hover:bg-muted"
               >
                 <Icon aria-hidden="true" className="size-5" />
                 <span className="truncate">{label}</span>

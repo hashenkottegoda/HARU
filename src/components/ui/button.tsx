@@ -11,11 +11,11 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground hover:bg-primary-hover",
         outline:
           "border-input bg-card hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-border aria-expanded:bg-border",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        link: "text-primary underline underline-offset-4 hover:text-primary-hover",
+        link: "text-primary-strong underline underline-offset-4 hover:text-primary",
       },
       size: {
         // Every size keeps a 44 px touch target (ARCHITECTURE §7.4).

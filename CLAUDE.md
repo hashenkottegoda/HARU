@@ -33,7 +33,7 @@ pnpm health            # env + DB + pending-migration check; `pnpm health http:/
 pnpm backup            # pg_dump + cookie images into backups/haru-<time>/ (docs/OPERATIONS.md)
 pnpm restore <folder>  # restore a backup (asks for the database name; RESTORE_DATABASE_URL to target another DB)
 bash scripts/smoke.sh https://<site> [ip]  # outside check of a deployed site (server setup and updates: docs/DEPLOYMENT.md)
-pnpm icons             # regenerate favicon/app icons from public/brand/logo.png
+pnpm icons             # regenerate icons and logo sizes from the four sources in public/brand/ (ARCH §7.1)
 pnpm format            # prettier --write (format:check is part of verify)
 pnpm lint              # eslint
 pnpm typecheck         # next typegen + tsc --noEmit
@@ -86,11 +86,11 @@ Exact formulas are in `docs/ARCHITECTURE.md §4`. Summary:
 
 ## UI and brand rules
 
-- The logo is `public/brand/logo.png`. **Use it wherever it fits:** login screen, sidebar and mobile top bar, favicon and app icons, printable recipe sheets, 404 and empty states, and the loading splash. Always render it through `<BrandLogo>` with `alt="HARU Cookies"` (or `decorative` when the name is printed next to it). Never stretch, crop, recolour or filter it.
+- The logo is `public/brand/logo.png` (the badge), the cookie mark `public/brand/logo-mark.png` for small places, and the stacked logo `public/brand/logo-full.png` where the name should be read (login, 404, loading splash, public site), plus its cream-disc version for dark surfaces (ARCH §7.1, D-56, D-57: `<BrandLogo variant="full|stacked|mark">`). **Use it wherever it fits:** login screen, sidebar and mobile top bar, favicon and app icons, printable recipe sheets, 404 and empty states, and the loading splash. Always render it through `<BrandLogo>` with `alt="HARU Cookies"` (or `decorative` when the name is printed next to it). Never stretch, crop, recolour or filter it.
 - The UI theme comes from the logo palette (cream, chocolate brown, rose pink, biscuit). Use only the colour tokens from ARCH §7.2. Never hard-code hex values in components (lint-enforced).
-  - Primary actions use `primary` (#C2416B, white text 4.93:1). The raw logo rose #E76B8D (`brand`) fails as a background for white text and as text or a focus ring on cream (2.87:1). Use it only for decoration (hearts, flourishes, chart series). The focus ring uses `ring` (= primary).
+  - Chocolate and rose, like the logo (ARCH D-56). Primary actions use `primary` (logo chocolate #753418, white text 9.29:1). Rose marks what is selected or clickable: links and the selected nav item use `primary-strong` (#9A2E52), the focus ring uses `ring` (#B03A62). Panels use the oat `muted`/`secondary`; the selected nav item uses the blush `accent`. The raw logo rose #E76B8D (`brand`) fails as a background for white text and as text or a focus ring on cream (2.87:1). Use it only for decoration (hearts, flourishes, chart series).
   - Pink text on pink surfaces uses `primary-strong`.
-  - Destructive actions use the `destructive` red-brown, always with a text label and icon, so pink and red are never confused.
+  - Destructive actions use the `destructive` red (#B42318), always with a text label and icon, so they are never confused with the chocolate primary or rose links.
 - Fonts: Fredoka (headings), Nunito (body). Numbers use `tabular-nums` and are right-aligned in tables.
 - Must work at **360 px, 768 px, 1280 px and 1920 px with no horizontal page overflow**. Wide tables become stacked cards on mobile (`ResponsiveTable`), or scroll inside their own container with a visible affordance.
 - Accessibility: WCAG 2.2 AA, touch targets ≥ 44 px, visible focus, labelled inputs, errors linked with `aria-describedby`, never colour alone, `prefers-reduced-motion` respected.
@@ -108,6 +108,7 @@ Defined in `.claude/agents/` and `.claude/skills/`:
 | `security-reviewer` | independent security audit | security regression tests only |
 
 Skill `/verify`: run after a feature, before completing a milestone and before release.
+Skill `/ui-ux-engineer`: audit, design or polish a page, component or flow. UI: hierarchy, spacing, typography, tokens, component states, motion, brand. UX: flow, forms, feedback, copy, WCAG 2.2 AA, responsive, performance. It edits UI files only and proves fixes with screenshots and e2e at 360 and 1280.
 
 Coordination rules:
 - **Never run two agents that edit the same files at the same time.** Run editing agents sequentially (typically backend → frontend → qa → security), or in parallel only when their file sets are disjoint, or with `isolation: "worktree"`.

@@ -9,27 +9,27 @@
  * Light theme only in v1 (D-11).
  */
 :root {
-  --background: #fef7ec;
-  --foreground: #4a200f;
+  --background: #fdf8f1;
+  --foreground: #3f1d0e;
   --card: #ffffff;
-  --card-foreground: #4a200f;
+  --card-foreground: #3f1d0e;
   --popover: #ffffff;
-  --popover-foreground: #4a200f;
-  --primary: #c2416b;
-  --primary-hover: #a8355b;
+  --popover-foreground: #3f1d0e;
+  --primary: #753418;
+  --primary-hover: #5e2912;
   --primary-foreground: #ffffff;
   --primary-strong: #9a2e52;
   --brand: #e76b8d;
-  --secondary: #fbede6;
-  --secondary-foreground: #4a200f;
-  --muted: #fbede6;
-  --muted-foreground: #7a4a3a;
-  --accent: #fadcab;
-  --accent-foreground: #4a200f;
-  --border: #efdcc9;
-  --input: #a0786a;
-  --ring: #c2416b;
-  --destructive: #9f2d1f;
+  --secondary: #f6eee5;
+  --secondary-foreground: #3f1d0e;
+  --muted: #f6eee5;
+  --muted-foreground: #7a5444;
+  --accent: #fcebf0;
+  --accent-foreground: #3f1d0e;
+  --border: #ede2d5;
+  --input: #a0806f;
+  --ring: #b03a62;
+  --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --success: #1b5e20;
   --success-bg: #e3f1e4;
@@ -100,6 +100,13 @@
       )
       right / 0.875rem 100% no-repeat scroll;
   background-color: var(--card);
+}
+
+/* Sign-in backdrop: a soft blush glow behind the logo on the cream page, like the public site's hero. */
+@utility bg-welcome {
+  background:
+    radial-gradient(36rem 22rem at 50% -4rem, var(--accent) 0%, transparent 70%),
+    radial-gradient(30rem 20rem at 50% 110%, var(--muted) 0%, transparent 70%), var(--background);
 }
 
 @layer base {

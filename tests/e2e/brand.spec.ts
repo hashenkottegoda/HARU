@@ -14,7 +14,7 @@ test.describe("brand assets", () => {
       ["/favicon.ico", "image/x-icon"],
       ["/icon.png", "image/png"],
       ["/apple-icon.png", "image/png"],
-      ["/brand/logo-192.png", "image/png"],
+      ["/brand/icon-192.png", "image/png"],
       ["/manifest.webmanifest", "application/manifest+json"],
     ] as const) {
       const response = await request.get(path);

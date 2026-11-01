@@ -62,7 +62,7 @@ Nothing in the requested stack needed to change. The only addition is the auth l
 ### 3.1 Folder layout
 
 ```
-public/brand/                 logo.png + generated icons (§7.1)
+public/brand/                 logo.png, logo-mark.png, logo-full.png, logo-full-circle.png + generated sizes (§7.1)
 prisma/
   schema.prisma
   migrations/
@@ -485,43 +485,54 @@ Purchases are corrected the same way: "reverse purchase" posts an outgoing `REVE
 
 ### 7.1 Logo
 
-- Source file: `public/brand/logo.png` (2000×2000, RGBA, round cream badge; replaced 2026-11-01, D-54). `scripts/generate-icons.ts` (using `sharp`) creates `src/app/icon.png` (512), `src/app/apple-icon.png` (180), `favicon.ico` (16/32/48), a small `public/brand/logo-192.png` and `logo-512.png` (PWA manifest icons), and a compressed `logo-256.webp` for in-app use, because the original is too heavy for the sidebar. The same script also builds the public site's `site/brand/logo.webp` (360), the Gmail auto-reply's signature card as image slices in `site/brand/email/card-*.png` (`scripts/email-signature.ts`: the logo artwork without the empty part of the cream badge, the tagline and the contacts drawn on the cream card, so it looks the same in Gmail's dark mode; the older `email-logo.png`, `email-badge.png` and contact icons stay only for replies already sent), `site/favicon.ico` (16/32/48), `site/icon-192.png` and `site/apple-touch-icon.png` (180, cream).
-- Always render it with `<BrandLogo size="sm|md|lg|xl" priority? />` (`next/image`, `alt="HARU Cookies"`, fixed square aspect ratio). It must not be stretched, cropped, recoloured, have filters applied or be placed on a busy background. When the logo sits beside the visible "HARU Cookies" wordmark, the image uses `alt=""` to avoid repeating the name to screen readers. The component handles this through an `decorative` prop.
+- Four sources (D-56, D-57):
+  - **Full logo** `public/brand/logo.png` (2000×2000, RGBA, round cream badge with "HARU COOKIES"; replaced 2026-11-01, D-54). Used only where it is the centrepiece and has room for the lettering.
+  - **Cookie mark** `public/brand/logo-mark.png` (2000×2000, the cookie alone on transparency). Used wherever the logo is small, or "HARU Cookies" is printed beside it: at 40 px the full logo's lettering is unreadable and its artwork is a few pixels wide.
+  - **Stacked logo** `public/brand/logo-full.png` (the cookie over large "HARU COOKIES" lettering, no badge, on transparency; 867×980 once trimmed, portrait). Used where the name should be read at a glance: login, 404, the loading splash, the public site's hero and 404 (D-57).
+  - **Stacked logo on a disc** `public/brand/logo-full-circle.png` (2000×2000, the stacked logo on a cream disc). Used where the logo sits on a dark surface: the public site's chocolate footer (D-57).
+- `pnpm icons` (`scripts/generate-icons.ts`, `sharp`) builds every size. The mark's empty transparent margin is trimmed, then each image is fitted ("contain") into a padded square, never stretched or cropped. From the mark: `src/app/icon.png` (512), `src/app/apple-icon.png` (180, on cream), `favicon.ico` (16/32/48), the PWA manifest's `public/brand/icon-192.png` and `icon-512.png` (on cream), the in-app `public/brand/mark-256.png`, and for the public site `site/favicon.ico`, `site/icon-192.png` and `site/apple-touch-icon.png` (180, cream). From the stacked logo (trimmed, resized to 480 px wide at its own proportions): the in-app `public/brand/logo-full-480.png` and the public site's `site/brand/logo-full.webp` (480×543). From the disc: the site footer's `site/brand/logo-circle.webp` (224). From the full logo: the in-app `public/brand/logo-512.png`, the public site's `site/brand/logo.webp` (360), and the Gmail auto-reply's signature card as image slices in `site/brand/email/card-*.png` (`scripts/email-signature.ts`: the logo artwork without the empty part of the cream badge, the tagline and the contacts drawn on the cream card, so it looks the same in Gmail's dark mode; the older `email-logo.png`, `email-badge.png` and contact icons stay only for replies already sent).
+- Always render it with `<BrandLogo variant="full|stacked|mark" size="sm|md|lg|xl" eager? />` (`next/image`, `alt="HARU Cookies"`; `size` sets the height (40/72/120/160 px) and the width follows the source's own aspect ratio: square for `full` and `mark`, portrait for `stacked`; `variant` defaults to `full`). It must not be stretched, cropped, recoloured, have filters applied or be placed on a busy background. When the logo sits beside the visible "HARU Cookies" wordmark, the image uses `alt=""` to avoid repeating the name to screen readers. The component handles this through a `decorative` prop.
 - Where it appears:
 
-| Place | Size |
-|---|---|
-| Login screen (centred above the form) | `xl` (160 px) |
-| Sidebar header (laptop/desktop) and mobile top bar | `sm` (40 px) |
-| Favicon, apple-touch icon, manifest icons | generated |
-| Printable recipe sheet header | `md` (72 px) |
-| 404 / not-found and empty states | `lg` (120 px) |
-| Loading splash (`app/loading.tsx`, `(admin)/loading.tsx`) | `lg`, with a gentle pulse that respects `prefers-reduced-motion` |
+| Place | Variant | Size |
+|---|---|---|
+| Login screen (centred above the sign-in card) | stacked | `xl` (160 px high), the same as the loading splash |
+| 404 / not-found | stacked | `xl` (160 px high) |
+| Public site hero (`site/index.html`, above the "Opening soon" pill) | stacked | `clamp(110px, 11vw, 135px)` wide |
+| Public site 404 (`site/404.html`) | stacked | 120 px wide |
+| Sidebar header (laptop/desktop), tablet rail, drawer and mobile top bar | mark | `sm` (40 px) |
+| Favicon, apple-touch icon, manifest icons (admin and public site) | mark | generated |
+| Printable recipe sheet header (beside "HARU Cookies") | mark | `md` (72 px) |
+| Empty states | mark | `md` (72 px) |
+| Loading splash (`app/loading.tsx`, `(admin)/loading.tsx`) | stacked | `xl` (160 px high), with a gentle pulse that respects `prefers-reduced-motion` |
+| Public site footer (a badge overlapping the closing section, no separate name text) | disc | 128 px |
 
 ### 7.2 Colour tokens (derived from the logo)
 
 Logo colours sampled from the file (new logo, D-54): cream disc `#FEF7EC`, chocolate outline/"HARU" `#753418`, rose heart/"COOKIES" `#E76B8D`, biscuit `#F8D090`.
 
-Tokens are defined once in `src/app/globals.css` (`:root`, mapped through Tailwind v4 `@theme inline`). Components use **only** token utilities (`bg-primary`, `text-muted-foreground`, …). Hex values appear nowhere else (lint rule in M0: forbid `#[0-9a-f]{3,8}` and `[color:` arbitrary values in `src/**/*.tsx`).
+The theme mirrors the logo: mostly cream and chocolate, with rose as the accent (D-56, replacing D-54's rose primary). Main buttons are the logo's chocolate; rose marks what is selected or clickable (selected nav item, links, focus ring); panels are a neutral oat rather than pink or peach.
+
+Tokens are defined once in `src/app/globals.css` (`:root`, mapped through Tailwind v4 `@theme inline`). Components use **only** token utilities (`bg-primary`, `text-muted-foreground`, …). Hex values appear nowhere else (lint rule in M0: forbid `#[0-9a-f]{3,8}` and `[color:` arbitrary values in `src/**/*.tsx`). The public site's `site/styles.css` uses the same values under its own names.
 
 | Token | Value | Use | Contrast (measured) |
 |---|---|---|---|
-| `--background` | `#FEF7EC` | page (logo cream) | — |
-| `--foreground` | `#4A200F` | body text (dark chocolate) | 13.11:1 on background |
-| `--card` / `--popover` | `#FFFFFF` | surfaces | fg 13.96:1 |
-| `--primary` | `#C2416B` | primary buttons, active nav, links on white | white text 4.93:1, as text on bg 4.63:1 |
-| `--primary-hover` | `#A8355B` | hover/pressed | white text 6.32:1 |
+| `--background` | `#FDF8F1` | page (cream) | — |
+| `--foreground` | `#3F1D0E` | body text (dark chocolate) | 14.26:1 on background |
+| `--card` / `--popover` | `#FFFFFF` | surfaces | fg 15.07:1 |
+| `--primary` | `#753418` | primary buttons (logo chocolate) | white text 9.29:1, as text on bg 8.79:1 |
+| `--primary-hover` | `#5E2912` | hover/pressed | white text 11.65:1 |
 | `--primary-foreground` | `#FFFFFF` | text on primary | — |
-| `--primary-strong` | `#9A2E52` | pink text on pink surfaces (badges, selected rows) | 6.36:1 on secondary, 5.50:1 on accent |
+| `--primary-strong` | `#9A2E52` | rose text: links, selected nav item, pink text on pink surfaces | 7.27:1 on card, 6.88:1 on bg, 6.33:1 on accent |
 | `--brand` | `#E76B8D` | logo rose: **decorative only**: hearts, logo-like flourishes, chart series 1 | 2.87:1 on bg, so **never** text (not even large), never the focus ring, never behind white text (3.05:1) |
-| `--secondary` / `--muted` | `#FBEDE6` | secondary buttons, muted panels, table header | fg 12.20:1 |
-| `--muted-foreground` | `#7A4A3A` | secondary text, hints | 6.88:1 on bg, 6.40:1 on muted |
-| `--accent` | `#FADCAB` | logo biscuit: hover rows, selected nav background, highlights | fg 10.56:1, muted-fg 5.54:1 |
-| `--accent-foreground` | `#4A200F` | | |
-| `--border` | `#EFDCC9` | decorative dividers, card outlines | (decorative) |
-| `--input` | `#A0786A` | form control borders | 3.66:1 on bg (≥ 3:1 non-text) |
-| `--ring` | `#C2416B` | focus outline, 2 px + 2 px offset | 4.63:1 on bg |
-| `--destructive` | `#9F2D1F` | delete/reverse buttons (red-brown, clearly different from rose) | white 7.32:1, as text 6.88:1 |
+| `--secondary` / `--muted` | `#F6EEE5` | secondary buttons, muted panels, table header, hover (oat) | fg 13.12:1 |
+| `--muted-foreground` | `#7A5444` | secondary text, hints | 6.25:1 on bg, 5.75:1 on muted, 6.61:1 on card |
+| `--accent` | `#FCEBF0` | blush: selected nav background, highlights | fg 13.12:1, primary-strong 6.33:1 |
+| `--accent-foreground` | `#3F1D0E` | | |
+| `--border` | `#EDE2D5` | decorative dividers, card outlines, secondary-button hover | (decorative); fg 11.80:1 on it |
+| `--input` | `#A0806F` | form control borders | 3.42:1 on bg, 3.61:1 on card (≥ 3:1 non-text) |
+| `--ring` | `#B03A62` | focus outline, 2 px + 2 px offset (rose, so focus stands out from chocolate buttons) | 5.48:1 on bg, 5.79:1 on card, 5.04:1 on accent |
+| `--destructive` | `#B42318` | delete/reverse buttons (a clear red, distinct from the chocolate primary) | white 6.57:1, as text 6.22:1 on bg |
 | `--destructive-foreground` | `#FFFFFF` | | |
 | `--success` / `--success-bg` | `#1B5E20` / `#E3F1E4` | in stock, confirmed | 6.73:1 |
 | `--warning` / `--warning-bg` | `#8A5A00` / `#FDF0C4` | low stock, estimate-only | 5.20:1 |
@@ -692,6 +703,8 @@ Login/logout and redirect when signed out · create ingredient with options + op
 | D-53 | 2026-10-20 | Automatic replies to `orders@harucookies.com` (owner's choice 2026-10-20) run as a Google Apps Script in the Gmail inbox that Cloudflare Email Routing forwards to (`deploy/gmail-auto-reply.gs`, `docs/DEPLOYMENT.md`), not in a Cloudflare Email Worker. It answers the `From` header once per thread from the `orders@` *Send mail as* alias, skips automated, bulk and own mail, answers an address at most once a day and at most 80 times a day. Cloudflare routing, DNS and the app are unchanged. | Gmail's vacation reply and filter templates answer the SRS envelope sender Cloudflare writes when forwarding. Cloudflare's docs say sending to arbitrary recipients needs Workers Paid and don't say whether an Email Worker's `reply()` is free; Apps Script on a free Gmail account is free (100 recipients a day). |
 | D-54 | 2026-11-01 | New logo (owner, 2026-11-01): cream badge, chocolate wordmark, rose heart. The theme follows it (owner chose "deeper rose" primary): `--primary` `#C2416B`, `--brand` `#E76B8D`, cream background, chocolate text, biscuit accent; all tokens in §7.2. The focus ring now uses `--primary`, and `--brand` is decorative only. `pnpm icons` also regenerates the public site's logos and icons. Updates D-12. | The logo rose fails white text (3.05:1) and is under 3:1 on the cream background (2.87:1), so it cannot be a button, the ring or large text. `#C2416B` keeps its hue at 4.93:1. |
 | D-55 | 2026-11-01 | The auto-reply's signature card is a set of images (`site/brand/email/card-*.png`, drawn by `scripts/email-signature.ts` in `pnpm icons`), one for the logo side and one linked image per contact row, laid out in a gapless table. Image URLs carry `?v=CARD_VERSION`. | Owner wants the card to look the same in light and dark mode. Gmail's dark mode recolours HTML backgrounds and text but not images, so an HTML card turned dark around a cream logo. Images keep the sticker look and the large logo; each row's alt text keeps the contact readable when images are off, and the plain-text reply lists them too. Gmail caches images by URL, hence the version. |
+| D-56 | 2026-11-01 | UI refresh after the new logo (owner, 2026-11-01). (1) A second brand source, the cookie mark `public/brand/logo-mark.png`, is used wherever the logo is small or the name is printed beside it (favicons, app and manifest icons, sidebar, rail, drawer, top bar, print-sheet header, empty states, loading splash, public site footer); the full lettered logo stays on the login screen, the 404 page, the public site's hero and the email card. `<BrandLogo>` gets `variant="full|mark"`; manifest icons move to `public/brand/icon-192/512.png` (mark on cream); `logo-192.png` and the unused `logo-256.webp` are removed. (2) Palette "chocolate & rose" (owner's pick from two previewed options): primary buttons in the logo chocolate `#753418`, rose `#9A2E52`/`#B03A62` for links, the selected nav item and the focus ring, an oat neutral `#F6EEE5` for panels and a blush `#FCEBF0` for selection, replacing D-54's rose primary, pink panels and peach selection; destructive becomes a clear red `#B42318`. Values in §7.2; the public site uses the same values. Updates D-54. | The full logo's lettering is unreadable at 40 px and its artwork tiny, so small places showed a cream blob. The old theme mixed three clashing tints (peach selection, pink panels, magenta buttons). The logo itself is chocolate with a rose accent, so the UI now follows the same balance. All text pairs stay ≥ 4.5:1 and the ring and input borders ≥ 3:1 (`tests/unit/colour-tokens.qa2.test.ts`). |
+| D-57 | 2026-11-01 | Two more brand sources (owner, 2026-11-01): the stacked logo `public/brand/logo-full.png` (cookie over large lettering, no badge) and the same on a cream disc `public/brand/logo-full-circle.png`. `<BrandLogo variant="stacked">` uses it on the login screen, 404 and loading splash at `xl` (160 px high, portrait); `size` now sets the height and the width follows each source's proportions, and the unused `2xl` size is removed. The login page is redesigned: the stacked logo over a white sign-in card on a soft cream-and-blush background (`bg-welcome`), with a short "Admins only" note instead of the repeated "HARU Cookies admin" line. The public site is redesigned (same text rules as D-50: no ordering, prices, forms, contact links or scripts): the stacked logo above the "Opening soon" pill, an arched photo with a "Home-baked · Small batch" sticker, flavour, gifting and promise sections, and a chocolate footer led by the disc badge overlapping the closing section (owner's pick from five previewed footers). `site/brand/mark.webp` is removed. Updates D-56. | The badge's lettering is small inside the circle, so the name was hard to read where the logo leads the page; the stacked logo is far more legible at the same height. On the dark footer the stacked logo's chocolate lettering would vanish, so the disc version is used there. The old login page repeated the name three times and looked unfinished. |
 
 ## 11. Open questions and risks
 

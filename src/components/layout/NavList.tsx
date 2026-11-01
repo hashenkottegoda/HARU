@@ -27,9 +27,9 @@ export function NavList({ variant = "full", onNavigate }: NavListProps) {
             aria-current={active ? "page" : undefined}
             aria-label={variant === "rail" ? label : undefined}
             className={cn(
-              "flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold transition-colors hover:bg-accent",
+              "flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold transition-colors hover:bg-muted",
               variant === "rail" && "size-12 justify-center px-0",
-              active && "bg-accent text-primary-strong",
+              active && "bg-accent text-primary-strong hover:bg-accent",
             )}
           >
             <Icon aria-hidden="true" className="size-5 shrink-0" />

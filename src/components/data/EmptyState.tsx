@@ -14,7 +14,7 @@ export function EmptyState({ title, description, action, headingLevel = "h2" }: 
   const Heading = headingLevel;
   return (
     <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed bg-card px-4 py-12 text-center">
-      <BrandLogo size="lg" />
+      <BrandLogo variant="mark" size="md" />
       <Heading className="max-w-full text-2xl wrap-anywhere">{title}</Heading>
       {description && (
         <div className="max-w-full wrap-anywhere text-muted-foreground sm:max-w-prose">

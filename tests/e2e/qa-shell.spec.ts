@@ -88,9 +88,16 @@ test("the logo is never stretched, cropped or filtered", async ({ page }) => {
     );
     expect(logos.length, `${path} shows at least one logo`).toBeGreaterThan(0);
     for (const logo of logos) {
-      expect(logo.src).toContain("logo");
-      expect(Math.abs(logo.width - logo.height), `${path} square box`).toBeLessThan(1);
-      expect(logo.natural, `${path} square source`).toBeCloseTo(1, 2);
+      // The badge, the stacked logo or the cookie mark (ARCH §7.1, D-56, D-57).
+      expect(decodeURIComponent(logo.src)).toMatch(
+        /\/brand\/(logo-512|logo-full-480|mark-256)\.png/,
+      );
+      // The box keeps the source's own proportions (square for the badge and mark, portrait for
+      // the stacked logo): never stretched.
+      expect(
+        Math.abs(logo.width / logo.height - logo.natural),
+        `${path} box matches the source's aspect ratio`,
+      ).toBeLessThan(0.02);
       expect(logo.objectFit).toBe("contain");
       expect(logo.filter).toBe("none");
       expect(logo.mixBlend).toBe("normal");

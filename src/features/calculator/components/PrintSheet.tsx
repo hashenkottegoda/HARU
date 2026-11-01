@@ -41,7 +41,7 @@ export function PrintSheet({ sheet, showCosts }: { sheet: SheetData; showCosts: 
       className="mx-auto flex max-w-3xl flex-col gap-5 rounded-xl border bg-card p-4 sm:p-8 print:max-w-none print:border-0 print:p-0"
     >
       <header className="flex items-center gap-4 border-b pb-4">
-        <BrandLogo size="md" decorative eager />
+        <BrandLogo variant="mark" size="md" decorative eager />
         <div className="min-w-0">
           <p className="font-heading text-lg font-semibold">HARU Cookies</p>
           <h1 id="sheet-title" className="text-2xl wrap-anywhere sm:text-3xl">

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { BRAND_BACKGROUND, BRAND_PINK } from "@/lib/brand";
+import { BRAND_BACKGROUND } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -8,10 +8,10 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     background_color: BRAND_BACKGROUND,
-    theme_color: BRAND_PINK,
+    theme_color: BRAND_BACKGROUND,
     icons: [
-      { src: "/brand/logo-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/brand/logo-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
   };
 }

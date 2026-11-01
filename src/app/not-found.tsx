@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Page not found" };
 export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 py-12 text-center">
-      <BrandLogo size="lg" eager />
+      <BrandLogo variant="stacked" size="xl" eager />
       <h1 className="text-3xl">Page not found</h1>
       <p className="max-w-prose text-muted-foreground">
         We couldn’t find that page. It may have moved, or the address may be mistyped.

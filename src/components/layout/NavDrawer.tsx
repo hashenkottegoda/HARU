@@ -34,7 +34,7 @@ export function NavDrawer({
       </SheetTrigger>
       <SheetContent side="left" className="w-72 max-w-[85vw] gap-2">
         <SheetHeader className="flex-row items-center gap-3 pr-14">
-          <BrandLogo size="sm" decorative />
+          <BrandLogo variant="mark" size="sm" decorative />
           <div className="min-w-0">
             <SheetTitle className="font-heading text-lg">HARU Cookies</SheetTitle>
             <SheetDescription>Main menu</SheetDescription>

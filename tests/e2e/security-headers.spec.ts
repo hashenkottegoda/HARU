@@ -33,7 +33,7 @@ test("every response carries the security headers and a strict policy", async ({
     "/",
     "/login",
     "/inventory",
-    "/brand/logo-192.png",
+    "/brand/icon-192.png",
     "/api/auth/get-session",
   ]) {
     const headers = (await request.get(path, { maxRedirects: 0 })).headers();

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BRAND_BACKGROUND, BRAND_PINK } from "@/lib/brand";
+import { BRAND_BACKGROUND } from "@/lib/brand";
 
 const css = readFileSync(
   path.resolve(import.meta.dirname, "../../src/app/globals.css"),
@@ -12,24 +12,24 @@ const css = readFileSync(
 ).toLowerCase();
 
 const ARCH_TOKENS: Record<string, string> = {
-  background: "#fef7ec",
-  foreground: "#4a200f",
+  background: "#fdf8f1",
+  foreground: "#3f1d0e",
   card: "#ffffff",
   popover: "#ffffff",
-  primary: "#c2416b",
-  "primary-hover": "#a8355b",
+  primary: "#753418",
+  "primary-hover": "#5e2912",
   "primary-foreground": "#ffffff",
   "primary-strong": "#9a2e52",
   brand: "#e76b8d",
-  secondary: "#fbede6",
-  muted: "#fbede6",
-  "muted-foreground": "#7a4a3a",
-  accent: "#fadcab",
-  "accent-foreground": "#4a200f",
-  border: "#efdcc9",
-  input: "#a0786a",
-  ring: "#c2416b",
-  destructive: "#9f2d1f",
+  secondary: "#f6eee5",
+  muted: "#f6eee5",
+  "muted-foreground": "#7a5444",
+  accent: "#fcebf0",
+  "accent-foreground": "#3f1d0e",
+  border: "#ede2d5",
+  input: "#a0806f",
+  ring: "#b03a62",
+  destructive: "#b42318",
   "destructive-foreground": "#ffffff",
   success: "#1b5e20",
   "success-bg": "#e3f1e4",
@@ -69,7 +69,6 @@ describe("colour tokens", () => {
 
   it("lib/brand.ts matches the CSS tokens it mirrors", () => {
     expect(BRAND_BACKGROUND.toLowerCase()).toBe(t("background"));
-    expect(BRAND_PINK.toLowerCase()).toBe(t("brand"));
   });
 
   it.each([
@@ -81,6 +80,8 @@ describe("colour tokens", () => {
     ["primary", "card"],
     ["primary-strong", "secondary"],
     ["primary-strong", "accent"],
+    ["primary-strong", "background"],
+    ["primary-strong", "card"],
     ["muted-foreground", "background"],
     ["muted-foreground", "muted"],
     ["muted-foreground", "card"],
@@ -99,11 +100,17 @@ describe("colour tokens", () => {
     ["input", "card"],
     ["ring", "background"],
     ["ring", "card"],
+    ["ring", "accent"],
   ])("non-text %s on %s is at least 3:1", (fg, bg) => {
     expect(contrast(t(fg), t(bg))).toBeGreaterThanOrEqual(3);
   });
 
-  it("the logo pink fails small white text and the 3:1 focus ring, which is why primary and ring differ (D-12, D-54)", () => {
+  it("destructive red is clearly not the chocolate primary (D-56)", () => {
+    // Both are dark and warm, so require a visible lightness step as well as the hue change.
+    expect(contrast(t("destructive"), t("primary"))).toBeGreaterThan(1.3);
+  });
+
+  it("the logo pink fails small white text and the 3:1 focus ring, which is why it stays decorative (D-12, D-54, D-56)", () => {
     expect(contrast("#ffffff", t("brand"))).toBeLessThan(4.5);
     expect(contrast(t("brand"), t("background"))).toBeLessThan(3);
     expect(contrast("#ffffff", t("primary"))).toBeGreaterThanOrEqual(4.5);
