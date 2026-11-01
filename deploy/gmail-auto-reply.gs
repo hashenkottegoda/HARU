@@ -52,8 +52,10 @@ const INSTAGRAM_URL = "https://www.instagram.com/harucookies.co/";
 const FACEBOOK_NAME = "Haru Cookies";
 const FACEBOOK_URL = ""; // the page's link, e.g. https://www.facebook.com/<page>
 // Loaded from the website: Gmail's phone apps show attached images apart from the text.
-// The contact icons come from `pnpm icons` (site/brand/email/).
-const LOGO_URL = "https://harucookies.com/brand/email-logo.png";
+// The badge and contact icons come from `pnpm icons` (site/brand/). Gmail keeps its own copy of
+// every image URL, so add or raise a ?v= number whenever an image changes, or the old copy
+// keeps showing.
+const LOGO_URL = "https://harucookies.com/brand/email-badge.png";
 const ICON_URL = "https://harucookies.com/brand/email/";
 
 // Plain-text version, for email apps that don't show the designed one. No emoji: Apps Script
@@ -129,9 +131,9 @@ function replyHtml_() {
 <p style="${p}">We'll be in touch soon. Until then, stay sweet! ${e.sparkles}</p>
 <p style="${p}margin-bottom:28px;">With love,<br><b>Team HARU Cookies ${e.cookie}</b></p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="border:2px solid ${brown};border-radius:6px;border-collapse:separate;background:${cream};"><tr>
-<td valign="middle" align="center" style="width:96px;padding:10px 4px 10px 10px;">
-<img src="${LOGO_URL}" width="88" height="98" alt="HARU Cookies" style="display:block;width:88px;height:98px;margin:0 auto;border:0;">
-<div style="margin-top:2px;font:italic bold 12px/1.3 'Courier New',Courier,monospace;color:${brown};">${TAGLINE}</div>
+<td valign="middle" align="center" style="width:104px;padding:8px 2px 10px 8px;">
+<img src="${LOGO_URL}" width="104" height="104" alt="HARU Cookies" style="display:block;width:104px;height:104px;margin:0 auto;border:0;">
+<div style="margin-top:4px;font:italic bold 12px/1.3 'Courier New',Courier,monospace;color:${brown};">${TAGLINE}</div>
 </td>
 <td valign="middle" style="padding:10px 10px 10px 8px;">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-left:2px solid ${rose};padding-left:8px;">

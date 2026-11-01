@@ -1,5 +1,5 @@
 // Builds the favicon, app icons and in-app logo sizes from public/brand/logo.png, and the
-// same set for the public site in site/ (logo, auto-reply email logo, favicon, touch icons).
+// same set for the public site in site/ (logo, auto-reply email badge, favicon, touch icons).
 // Run with `pnpm icons` whenever the logo changes, and commit the output.
 //
 // The logo is never stretched or cropped: it is fitted ("contain") into a square
@@ -64,44 +64,6 @@ function square(size: number, background: Color = transparent) {
   return sharp(source).resize(size, size, { fit: "contain", background });
 }
 
-// The logo artwork without the empty part of its cream badge, for the email signature card. The
-// card has the same cream, so it looks like the badge, just without the unused space. Nothing
-// is cut from the artwork: the box is the bounding box of everything that isn't badge cream.
-async function emailMark(width: number) {
-  const { data, info } = await sharp(source).raw().toBuffer({ resolveWithObject: true });
-  const at = (x: number, y: number) => (y * info.width + x) * info.channels;
-  const bg = at(Math.round(info.width / 2), Math.round(info.height * 0.06)); // badge cream
-  let [left, top, right, bottom] = [info.width, info.height, 0, 0];
-  for (let y = 0; y < info.height; y++) {
-    for (let x = 0; x < info.width; x++) {
-      const i = at(x, y);
-      if ((data[i + 3] ?? 0) < 250) continue;
-      const diff = [0, 1, 2].reduce(
-        (sum, c) => sum + Math.abs((data[i + c] ?? 0) - (data[bg + c] ?? 0)),
-        0,
-      );
-      if (diff > 90) {
-        [left, top, right, bottom] = [
-          Math.min(left, x),
-          Math.min(top, y),
-          Math.max(right, x),
-          Math.max(bottom, y),
-        ];
-      }
-    }
-  }
-  const pad = Math.round((right - left) * 0.05);
-  return sharp(source)
-    .extract({
-      left: left - pad,
-      top: top - pad,
-      width: right - left + 1 + 2 * pad,
-      height: bottom - top + 1 + 2 * pad,
-    })
-    .resize({ width })
-    .png();
-}
-
 async function main() {
   await mkdir(path.join(root, "public/brand"), { recursive: true });
   await mkdir(path.join(root, "site/brand/email"), { recursive: true });
@@ -132,11 +94,12 @@ async function main() {
       "site/brand/logo.webp",
       square(360).webp({ quality: 85 }).toFile(path.join(root, "site/brand/logo.webp")),
     ],
-    // Loaded by the Gmail auto-reply's signature (deploy/gmail-auto-reply.gs); PNG for mail
-    // clients, 3x the 88 px it is shown at.
+    // Loaded by the Gmail auto-reply's signature (deploy/gmail-auto-reply.gs): the whole round
+    // badge with transparent corners, so in dark mode it shows as a round sticker instead of a
+    // cream rectangle. PNG for mail clients, 3x the 104 px it is shown at.
     [
-      "site/brand/email-logo.png",
-      emailMark(288).then((mark) => mark.toFile(path.join(root, "site/brand/email-logo.png"))),
+      "site/brand/email-badge.png",
+      square(312).png().toFile(path.join(root, "site/brand/email-badge.png")),
     ],
     ["site/icon-192.png", square(192).png().toFile(path.join(root, "site/icon-192.png"))],
     [

@@ -317,7 +317,7 @@ vacation responder and any filter that sends a template, so customers don't get 
 5. Go live: set `TEST_MODE = false`, save, and run `setup` again (it starts counting from
    now, so earlier emails are never answered).
 
-The reply is the designed HTML email in `replyHtml_()` (logo from `site/brand/email-logo.png`) plus the same text
+The reply is the designed HTML email in `replyHtml_()` (logo from `site/brand/email-badge.png`) plus the same text
 in `REPLY_TEXT` for apps that show plain text; change both together. The signature is the box
 sticker's layout as a small card (logo and "Your Cookie Moment", a rose line, then phone, email,
 website, Instagram and Facebook with the sticker's icons). A row appears only when its setting at
@@ -338,8 +338,11 @@ every minute. The repo file is the source; the live copy differs only in `TEST_M
 - To test again from an address that already got a reply today: **Project Settings → Script
   Properties**, delete `state` (keep `startedAt`), then send a new email.
 - The logo and contact icons in the reply are loaded from `https://harucookies.com/brand/`
-  (`email-logo.png` and `email/*.png`, made by `pnpm icons`); keep those files in `site/brand/`
-  and deploy the site before pasting a script that uses new ones.
+  (`email-badge.png` and `email/*.png`, made by `pnpm icons`; `email-logo.png` is only kept for
+  replies sent before 2026-11-01). Keep those files in `site/brand/` and deploy the site before
+  pasting a script that uses new ones. Gmail caches images by URL, so when you replace one, add
+  or raise a `?v=` number on its URL in the script and paste the script again; otherwise Gmail
+  keeps showing its cached copy of the old image.
 
 ## Useful commands
 
