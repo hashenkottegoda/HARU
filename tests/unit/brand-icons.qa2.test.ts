@@ -60,7 +60,7 @@ describe("brand icons", () => {
     const { channels, isOpaque } = await sharp(file("src/app/apple-icon.png")).stats();
     expect(isOpaque).toBe(true);
     expect(channels.length).toBeGreaterThanOrEqual(3);
-    expect(await differenceFromLogo(file("src/app/apple-icon.png"), 180, "#fff8f5")).toBeLessThan(
+    expect(await differenceFromLogo(file("src/app/apple-icon.png"), 180, "#fef7ec")).toBeLessThan(
       2,
     );
   });
