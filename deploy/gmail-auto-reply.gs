@@ -56,7 +56,7 @@ const FACEBOOK_URL = ""; // the page's link, e.g. https://www.facebook.com/<page
 // Loaded from the website (site/brand/email/card-*.png). Gmail keeps its own copy of every image
 // URL, so raise CARD_VERSION whenever the card images change, or the old copy keeps showing.
 const CARD_URL = "https://harucookies.com/brand/email/";
-const CARD_VERSION = 1;
+const CARD_VERSION = 2;
 
 // Plain-text version, for email apps that don't show the designed one. No emoji: Apps Script
 // garbles them into "??" (in the designed version they're written as HTML codes instead).

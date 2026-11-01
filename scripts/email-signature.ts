@@ -15,6 +15,8 @@ const HEIGHT = 150;
 const SPLIT = 131; // logo side | contact side
 const ROW_TOP = 10;
 const ROW_HEIGHT = 26;
+const LOGO_HEIGHT = 94; // the logo artwork; it and the tagline are centred on the logo side
+const TAGLINE_GAP = 14; // logo bottom to tagline baseline
 const BROWN = "#753418";
 const ROSE = "#e76b8d";
 const CREAM = "#fef7ec";
@@ -107,9 +109,9 @@ async function logoArtwork(source: string) {
 /** Writes the slices to site/brand/email/ and returns their paths and sizes for the log. */
 export async function buildEmailSignature(root: string, source: string) {
   const logo = await logoArtwork(source);
-  const logoHeight = 108;
-  const logoWidth = logoHeight * logo.ratio;
+  const logoWidth = LOGO_HEIGHT * logo.ratio;
   const centre = SPLIT / 2;
+  const logoTop = (HEIGHT - LOGO_HEIGHT - TAGLINE_GAP) / 2;
   const rows = SIGNATURE_ROWS.map((row, i) => {
     const y = ROW_TOP + i * ROW_HEIGHT;
     return (
@@ -119,8 +121,8 @@ export async function buildEmailSignature(root: string, source: string) {
   }).join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH * SCALE}" height="${HEIGHT * SCALE}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
 <rect x="1" y="1" width="${WIDTH - 2}" height="${HEIGHT - 2}" rx="8" fill="${CREAM}" stroke="${BROWN}" stroke-width="2"/>
-<image href="data:image/png;base64,${logo.png.toString("base64")}" x="${centre - logoWidth / 2}" y="9" width="${logoWidth}" height="${logoHeight}"/>
-<text x="${centre}" y="136" text-anchor="middle" font-family="Courier New" font-weight="bold" font-style="italic" font-size="10" fill="${BROWN}">Your Cookie Moment</text>
+<image href="data:image/png;base64,${logo.png.toString("base64")}" x="${centre - logoWidth / 2}" y="${logoTop}" width="${logoWidth}" height="${LOGO_HEIGHT}"/>
+<text x="${centre}" y="${logoTop + LOGO_HEIGHT + TAGLINE_GAP}" text-anchor="middle" font-family="Courier New" font-weight="bold" font-style="italic" font-size="10" fill="${BROWN}">Your Cookie Moment</text>
 <rect x="${SPLIT - 3}" y="14" width="2" height="${HEIGHT - 28}" fill="${ROSE}"/>
 ${rows}
 </svg>`;
