@@ -88,7 +88,8 @@ function replyHtml_() {
     cookie: "&#127850;",
     redHeart: "&#10084;&#65039;",
   };
-  const pink = "#D81B55";
+  const pink = "#C2416B";
+  const pinkStrong = "#9A2E52"; // pink text on the blush buttons (6.36:1)
   const font = "Arial,Helvetica,sans-serif";
   const label = `font:bold 12px/1.4 ${font};letter-spacing:2px;color:${pink};`;
   const p = `margin:0 0 16px;font:15px/1.6 ${font};color:#2B2B2B;`;
@@ -101,7 +102,7 @@ function replyHtml_() {
     .map(
       ([name, url]) =>
         `<a href="${url}" style="display:inline-block;margin:0 6px 8px 0;padding:8px 16px;` +
-        `border:1px solid #F3C6D3;border-radius:20px;background:#FBE4EA;color:${pink};` +
+        `border:1px solid #F3C6D3;border-radius:20px;background:#FBEDE6;color:${pinkStrong};` +
         `font:bold 14px/1 ${font};text-decoration:none;">${name}</a>`,
     )
     .join("");
@@ -118,12 +119,12 @@ function replyHtml_() {
 <p style="${p}">We're a small, home-baked business in Sri Lanka, and every message, order, and bit of love means so much to us. Thank you for being part of our sweet little journey! ${e.pinkHeart}</p>
 <p style="${p}">We'll be in touch soon. Until then, stay sweet! ${e.sparkles}</p>
 <p style="${p}margin-bottom:28px;">With love,<br><b>Team HARU Cookies ${e.cookie}</b></p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;border:1px solid #F3C6D3;border-radius:16px;border-collapse:separate;background:#FDF6F2;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;border:1px solid #F3C6D3;border-radius:16px;border-collapse:separate;background:#FEF7EC;">
 <tr><td style="padding:18px 20px 10px;">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td valign="middle" style="padding-right:14px;"><img src="${LOGO_URL}" width="72" height="72" alt="HARU Cookies" style="display:block;width:72px;height:72px;border:0;"></td>
 <td valign="middle"><div style="${label}font-size:13px;margin-bottom:6px;">HARU COOKIES</div>
-<div style="font:italic 14px/1.45 ${font};color:#7A4A5A;">Freshly baked cookies, irresistible flavours, and something sweet worth sharing.</div></td>
+<div style="font:italic 14px/1.45 ${font};color:#7A4A3A;">Freshly baked cookies, irresistible flavours, and something sweet worth sharing.</div></td>
 </tr></table>
 </td></tr>
 <tr><td style="padding:4px 20px 12px;">
@@ -133,7 +134,7 @@ ${detail("WEB", WEBSITE_URL.replace("https://", ""), WEBSITE_URL)}
 </table>
 </td></tr>
 ${buttonRow}
-<tr><td align="center" style="padding:10px 12px;border-top:1px solid #F3C6D3;border-radius:0 0 16px 16px;background:#FBE4EA;font:bold 13px/1.4 ${font};color:#7A4A5A;">${e.redHeart} Home-baked in Sri Lanka &middot; Gift&#8209;ready ${e.redHeart}</td></tr>
+<tr><td align="center" style="padding:10px 12px;border-top:1px solid #F3C6D3;border-radius:0 0 16px 16px;background:#FBE4EA;font:bold 13px/1.4 ${font};color:#7A4A3A;">${e.redHeart} Home-baked in Sri Lanka &middot; Gift&#8209;ready ${e.redHeart}</td></tr>
 </table>
 </div>`;
 }

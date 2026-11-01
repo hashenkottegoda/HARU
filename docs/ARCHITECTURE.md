@@ -485,7 +485,7 @@ Purchases are corrected the same way: "reverse purchase" posts an outgoing `REVE
 
 ### 7.1 Logo
 
-- Source file: `logo.png` (1277×1231, RGBA, circular badge). In M0 it moves to `public/brand/logo.png`. `scripts/generate-icons.ts` (using `sharp`) creates `src/app/icon.png` (512), `src/app/apple-icon.png` (180), `favicon.ico` (16/32/48), a small `public/brand/logo-192.png` and `logo-512.png` (PWA manifest icons), and a compressed `logo-256.webp` for in-app use, because the 1.5 MB original is too heavy for the sidebar.
+- Source file: `public/brand/logo.png` (2000×2000, RGBA, round cream badge; replaced 2026-11-01, D-54). `scripts/generate-icons.ts` (using `sharp`) creates `src/app/icon.png` (512), `src/app/apple-icon.png` (180), `favicon.ico` (16/32/48), a small `public/brand/logo-192.png` and `logo-512.png` (PWA manifest icons), and a compressed `logo-256.webp` for in-app use, because the original is too heavy for the sidebar. The same script also builds the public site's `site/brand/logo.webp` (360), `site/brand/email-logo.png` (240, used by the Gmail auto-reply), `site/favicon.ico` (16/32/48), `site/icon-192.png` and `site/apple-touch-icon.png` (180, cream).
 - Always render it with `<BrandLogo size="sm|md|lg|xl" priority? />` (`next/image`, `alt="HARU Cookies"`, fixed square aspect ratio). It must not be stretched, cropped, recoloured, have filters applied or be placed on a busy background. When the logo sits beside the visible "HARU Cookies" wordmark, the image uses `alt=""` to avoid repeating the name to screen readers. The component handles this through an `decorative` prop.
 - Where it appears:
 
@@ -500,32 +500,32 @@ Purchases are corrected the same way: "reverse purchase" posts an outgoing `REVE
 
 ### 7.2 Colour tokens (derived from the logo)
 
-Logo colours sampled from the file: blush background `#F9C3CC`, hot pink lettering/ring `#FB2562`, cream bunny `#FBF3EA`, chocolate outline/"COOKIES" `#3A0A0A`, cookie gold `#C8843A`.
+Logo colours sampled from the file (new logo, D-54): cream disc `#FEF7EC`, chocolate outline/"HARU" `#753418`, rose heart/"COOKIES" `#E76B8D`, biscuit `#F8D090`.
 
 Tokens are defined once in `src/app/globals.css` (`:root`, mapped through Tailwind v4 `@theme inline`). Components use **only** token utilities (`bg-primary`, `text-muted-foreground`, …). Hex values appear nowhere else (lint rule in M0: forbid `#[0-9a-f]{3,8}` and `[color:` arbitrary values in `src/**/*.tsx`).
 
 | Token | Value | Use | Contrast (measured) |
 |---|---|---|---|
-| `--background` | `#FFF8F5` | page (warm cream) | — |
-| `--foreground` | `#3B0A0F` | body text (chocolate) | 16.18:1 on background |
-| `--card` / `--popover` | `#FFFFFF` | surfaces | fg 16.99:1 |
-| `--primary` | `#D81B55` | primary buttons, active nav, links on white | white text 4.99:1, as text on bg 4.75:1 |
-| `--primary-hover` | `#C2185B` | hover/pressed | white text 5.87:1 |
+| `--background` | `#FEF7EC` | page (logo cream) | — |
+| `--foreground` | `#4A200F` | body text (dark chocolate) | 13.11:1 on background |
+| `--card` / `--popover` | `#FFFFFF` | surfaces | fg 13.96:1 |
+| `--primary` | `#C2416B` | primary buttons, active nav, links on white | white text 4.93:1, as text on bg 4.63:1 |
+| `--primary-hover` | `#A8355B` | hover/pressed | white text 6.32:1 |
 | `--primary-foreground` | `#FFFFFF` | text on primary | — |
-| `--primary-strong` | `#B0124A` | pink text on pink surfaces (badges, selected rows) | 5.76:1 on secondary, 4.52:1 on accent |
-| `--brand` | `#FB2562` | logo pink: **accents only**: large headings (≥ 24 px), decorative hearts, chart series 1, focus ring | 3.61:1 on bg (large text and non-text only; **never** small text, never behind white small text: 3.79:1) |
-| `--secondary` / `--muted` | `#FDE4EA` | secondary buttons, muted panels, table header | fg 14.12:1 |
-| `--muted-foreground` | `#7A4A50` | secondary text, hints | 6.84:1 on bg, 5.97:1 on muted |
-| `--accent` | `#F9C3CC` | logo blush: hover rows, selected nav background, highlights | fg 11.09:1, muted-fg 4.69:1 |
-| `--accent-foreground` | `#3B0A0F` | | |
-| `--border` | `#F0CDD4` | decorative dividers, card outlines | (decorative) |
-| `--input` | `#A8737E` | form control borders | 3.69:1 on bg (≥ 3:1 non-text) |
-| `--ring` | `#FB2562` | focus outline, 2 px + 2 px offset | 3.61:1 on bg |
-| `--destructive` | `#9F2D1F` | delete/reverse buttons (red-brown, clearly different from pink) | white 7.32:1, as text 6.97:1 |
+| `--primary-strong` | `#9A2E52` | pink text on pink surfaces (badges, selected rows) | 6.36:1 on secondary, 5.50:1 on accent |
+| `--brand` | `#E76B8D` | logo rose: **decorative only**: hearts, logo-like flourishes, chart series 1 | 2.87:1 on bg, so **never** text (not even large), never the focus ring, never behind white text (3.05:1) |
+| `--secondary` / `--muted` | `#FBEDE6` | secondary buttons, muted panels, table header | fg 12.20:1 |
+| `--muted-foreground` | `#7A4A3A` | secondary text, hints | 6.88:1 on bg, 6.40:1 on muted |
+| `--accent` | `#FADCAB` | logo biscuit: hover rows, selected nav background, highlights | fg 10.56:1, muted-fg 5.54:1 |
+| `--accent-foreground` | `#4A200F` | | |
+| `--border` | `#EFDCC9` | decorative dividers, card outlines | (decorative) |
+| `--input` | `#A0786A` | form control borders | 3.66:1 on bg (≥ 3:1 non-text) |
+| `--ring` | `#C2416B` | focus outline, 2 px + 2 px offset | 4.63:1 on bg |
+| `--destructive` | `#9F2D1F` | delete/reverse buttons (red-brown, clearly different from rose) | white 7.32:1, as text 6.88:1 |
 | `--destructive-foreground` | `#FFFFFF` | | |
 | `--success` / `--success-bg` | `#1B5E20` / `#E3F1E4` | in stock, confirmed | 6.73:1 |
-| `--warning` / `--warning-bg` | `#8A5A00` / `#FBE3B8` | low stock, estimate-only | 4.74:1 |
-| `--cookie` | `#C8843A` | decorative/illustrative only (chart series 2, icons) | 2.93:1, so never used for text |
+| `--warning` / `--warning-bg` | `#8A5A00` / `#FDF0C4` | low stock, estimate-only | 5.20:1 |
+| `--cookie` | `#C8843A` | decorative/illustrative only (chart series 2, icons) | 3.08:1 on white, so never used for text |
 
 Light theme only in v1 (D-11). Tokens are named so a dark theme can be added by overriding `:root` values later.
 
@@ -690,6 +690,7 @@ Login/logout and redirect when signed out · create ingredient with options + op
 | D-51 | 2026-10-20 | Updates D-50's addresses (owner's decision 2026-10-20). The public site moves to `harucookies.com` (`www` redirects to it) and the admin to `admin.harucookies.com` (`BETTER_AUTH_URL`). `haruinternational.com`, `www.haruinternational.com` and `admin.haruinternational.com` stay registered and send every path to the same path on the new domain with a 301 (`deploy/haru.caddy`), and Search Console's *Change of Address* moves Google's entry. Nothing else in D-50 changes. | The domain now matches the brand people search for ("HARU Cookies"); "international" read as an import/export company. The site was only a day old, so very little search history was at stake, and the 301s carry it over. |
 | D-52 | 2026-10-20 | Supersedes D-51's redirects (owner's decision 2026-10-20). `haruinternational.com` is managed separately by the owner and has no link to HARU Cookies: no redirect, no *Change of Address*, nothing of it in `deploy/haru.caddy`, and no mention in the site or docs outside this log. The owner removes its DNS records that point at the server or were set up for HARU (email routing, Search Console). | A redirect would tie the domain to HARU Cookies in Google and in visitors' minds, which a separate site there can't have. The old page was live for about a day, so `harucookies.com` loses almost nothing by starting fresh, and Google drops a domain that no longer resolves. |
 | D-53 | 2026-10-20 | Automatic replies to `orders@harucookies.com` (owner's choice 2026-10-20) run as a Google Apps Script in the Gmail inbox that Cloudflare Email Routing forwards to (`deploy/gmail-auto-reply.gs`, `docs/DEPLOYMENT.md`), not in a Cloudflare Email Worker. It answers the `From` header once per thread from the `orders@` *Send mail as* alias, skips automated, bulk and own mail, answers an address at most once a day and at most 80 times a day. Cloudflare routing, DNS and the app are unchanged. | Gmail's vacation reply and filter templates answer the SRS envelope sender Cloudflare writes when forwarding. Cloudflare's docs say sending to arbitrary recipients needs Workers Paid and don't say whether an Email Worker's `reply()` is free; Apps Script on a free Gmail account is free (100 recipients a day). |
+| D-54 | 2026-11-01 | New logo (owner, 2026-11-01): cream badge, chocolate wordmark, rose heart. The theme follows it (owner chose "deeper rose" primary): `--primary` `#C2416B`, `--brand` `#E76B8D`, cream background, chocolate text, biscuit accent; all tokens in §7.2. The focus ring now uses `--primary`, and `--brand` is decorative only. `pnpm icons` also regenerates the public site's logos and icons. Updates D-12. | The logo rose fails white text (3.05:1) and is under 3:1 on the cream background (2.87:1), so it cannot be a button, the ring or large text. `#C2416B` keeps its hue at 4.93:1. |
 
 ## 11. Open questions and risks
 

@@ -87,8 +87,8 @@ Exact formulas are in `docs/ARCHITECTURE.md §4`. Summary:
 ## UI and brand rules
 
 - The logo is `public/brand/logo.png`. **Use it wherever it fits:** login screen, sidebar and mobile top bar, favicon and app icons, printable recipe sheets, 404 and empty states, and the loading splash. Always render it through `<BrandLogo>` with `alt="HARU Cookies"` (or `decorative` when the name is printed next to it). Never stretch, crop, recolour or filter it.
-- The UI theme comes from the logo palette (blush pink, hot pink, cream, chocolate brown). Use only the colour tokens from ARCH §7.2. Never hard-code hex values in components (lint-enforced).
-  - Primary actions use `primary` (#D81B55, white text 4.99:1). The raw logo pink #FB2562 (`brand`) fails as a background for small white text. Use it only for accents, large headings (≥ 24 px), decorations and the focus ring.
+- The UI theme comes from the logo palette (cream, chocolate brown, rose pink, biscuit). Use only the colour tokens from ARCH §7.2. Never hard-code hex values in components (lint-enforced).
+  - Primary actions use `primary` (#C2416B, white text 4.93:1). The raw logo rose #E76B8D (`brand`) fails as a background for white text and as text or a focus ring on cream (2.87:1). Use it only for decoration (hearts, flourishes, chart series). The focus ring uses `ring` (= primary).
   - Pink text on pink surfaces uses `primary-strong`.
   - Destructive actions use the `destructive` red-brown, always with a text label and icon, so pink and red are never confused.
 - Fonts: Fredoka (headings), Nunito (body). Numbers use `tabular-nums` and are right-aligned in tables.

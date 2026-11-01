@@ -12,29 +12,29 @@ const css = readFileSync(
 ).toLowerCase();
 
 const ARCH_TOKENS: Record<string, string> = {
-  background: "#fff8f5",
-  foreground: "#3b0a0f",
+  background: "#fef7ec",
+  foreground: "#4a200f",
   card: "#ffffff",
   popover: "#ffffff",
-  primary: "#d81b55",
-  "primary-hover": "#c2185b",
+  primary: "#c2416b",
+  "primary-hover": "#a8355b",
   "primary-foreground": "#ffffff",
-  "primary-strong": "#b0124a",
-  brand: "#fb2562",
-  secondary: "#fde4ea",
-  muted: "#fde4ea",
-  "muted-foreground": "#7a4a50",
-  accent: "#f9c3cc",
-  "accent-foreground": "#3b0a0f",
-  border: "#f0cdd4",
-  input: "#a8737e",
-  ring: "#fb2562",
+  "primary-strong": "#9a2e52",
+  brand: "#e76b8d",
+  secondary: "#fbede6",
+  muted: "#fbede6",
+  "muted-foreground": "#7a4a3a",
+  accent: "#fadcab",
+  "accent-foreground": "#4a200f",
+  border: "#efdcc9",
+  input: "#a0786a",
+  ring: "#c2416b",
   destructive: "#9f2d1f",
   "destructive-foreground": "#ffffff",
   success: "#1b5e20",
   "success-bg": "#e3f1e4",
   warning: "#8a5a00",
-  "warning-bg": "#fbe3b8",
+  "warning-bg": "#fdf0c4",
   cookie: "#c8843a",
 };
 
@@ -103,8 +103,9 @@ describe("colour tokens", () => {
     expect(contrast(t(fg), t(bg))).toBeGreaterThanOrEqual(3);
   });
 
-  it("the logo pink fails small white text, which is why primary differs (D-12)", () => {
+  it("the logo pink fails small white text and the 3:1 focus ring, which is why primary and ring differ (D-12, D-54)", () => {
     expect(contrast("#ffffff", t("brand"))).toBeLessThan(4.5);
+    expect(contrast(t("brand"), t("background"))).toBeLessThan(3);
     expect(contrast("#ffffff", t("primary"))).toBeGreaterThanOrEqual(4.5);
   });
 });
