@@ -27,7 +27,12 @@
     "test": "vitest run --project unit --coverage",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm site:build",
+    "site:install": "pnpm --dir web install --frozen-lockfile --ignore-workspace",
+    "site:dev": "pnpm --dir web dev",
+    "site:build": "pnpm --dir web build",
+    "site:serve": "node web/scripts/serve-out.mjs 4321",
+    "test:site": "playwright test --config playwright.site.config.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

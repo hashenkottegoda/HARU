@@ -94,6 +94,9 @@ export default defineConfig([
     "test-results/**",
     "next-env.d.ts",
     "src/generated/**",
+    "web/.next/**",
+    "web/out/**",
+    "web/next-env.d.ts",
   ]),
   {
     rules: {

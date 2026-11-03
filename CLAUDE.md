@@ -10,7 +10,7 @@ Private admin web app for HARU Cookies, a home cookie business in Sri Lanka. It 
 
 If the documents disagree, the plan wins. Flag the conflict instead of guessing.
 
-**Current milestone:** M0–M12 are done and verified (2026-10-18 to 2026-10-19; checkpoints C1, C2, C3 and the security review passed). v1 is live at https://admin.harucookies.com on the owner's OVH VPS, next to the lecture app; https://harucookies.com serves the public coming-soon page from `site/` (static, ARCH D-50 to D-52; SEO in `docs/SEO.md`). Mail to orders@harucookies.com gets an automatic reply from a Google Apps Script in the owner's Gmail (`deploy/gmail-auto-reply.gs`, ARCH D-53, live since 2026-10-20); it is not deployed with the app, so after editing it, paste it into Apps Script by hand (`docs/DEPLOYMENT.md`). `README.md` is the short overview for people new to the repo. Updates deploy automatically on every push to `master` (`.github/workflows/deploy.yml`: `pnpm verify`, then deploy over SSH); by hand: `cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh` on the server (`docs/DEPLOYMENT.md`). Next: M13 production hardening is **proposed and needs the owner's approval** before it starts (`docs/IMPLEMENTATION_PLAN.md`, `docs/OPERATIONS.md` §8).
+**Current milestone:** M0–M12 are done and verified (2026-10-18 to 2026-10-19; checkpoints C1, C2, C3 and the security review passed). v1 is live at https://admin.harucookies.com on the owner's OVH VPS, next to the lecture app; https://harucookies.com serves the public site from `web/` (a Next.js static export served by nginx, ARCH D-50 to D-52, D-58, D-59; SEO in `docs/SEO.md`). Mail to orders@harucookies.com gets an automatic reply from a Google Apps Script in the owner's Gmail (`deploy/gmail-auto-reply.gs`, ARCH D-53, live since 2026-10-20); it is not deployed with the app, so after editing it, paste it into Apps Script by hand (`docs/DEPLOYMENT.md`). `README.md` is the short overview for people new to the repo. Updates deploy automatically on every push to `master` (`.github/workflows/deploy.yml`: `pnpm verify`, then deploy over SSH); by hand: `cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh` on the server (`docs/DEPLOYMENT.md`). Next: M13 production hardening is **proposed and needs the owner's approval** before it starts (`docs/IMPLEMENTATION_PLAN.md`, `docs/OPERATIONS.md` §8).
 
 ## Stack
 
@@ -20,7 +20,7 @@ Next.js (App Router) · TypeScript `strict` · PostgreSQL · Prisma · Better Au
 
 ## Commands
 
-First run: `cp .env.example .env`, set `BETTER_AUTH_SECRET` in `.env` (`openssl rand -base64 32`), then `pnpm install && pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm admin:create`. Keep this list accurate.
+First run: `cp .env.example .env`, set `BETTER_AUTH_SECRET` in `.env` (`openssl rand -base64 32`), then `pnpm install && pnpm site:install && pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm admin:create`. Keep this list accurate.
 
 ```
 pnpm dev               # start dev server
@@ -40,7 +40,12 @@ pnpm typecheck         # next typegen + tsc --noEmit
 pnpm test              # vitest unit tests (pure logic) + coverage thresholds on lib/** and *.calc.ts
 pnpm test:integration  # vitest against the haru_test Postgres database
 pnpm test:e2e          # playwright (4 viewports + axe + overflow checks, 2 workers), against haru_test
-pnpm verify            # format:check + lint + typecheck + test + test:integration + build. Run before saying a milestone is done
+pnpm site:install      # install the public site's own dependencies (web/, outside the root workspace)
+pnpm site:dev          # public site dev server on 127.0.0.1:4321
+pnpm site:build        # public site static export to web/out
+pnpm site:serve        # serve web/out on 127.0.0.1:4321, as nginx would
+pnpm test:site         # playwright against the built public site (tests/e2e-site/)
+pnpm verify            # format:check + lint + typecheck + test + test:integration + build + site:build. Run before saying a milestone is done
 ```
 
 ## Non-negotiable business rules

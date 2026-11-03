@@ -117,23 +117,23 @@ describe("brand icons", () => {
   });
 
   it("the public site's stacked logo and footer disc are built from the current sources", async () => {
-    const full = await sharp(file("site/brand/logo-full.webp")).metadata();
+    const full = await sharp(file("web/public/brand/logo-full.webp")).metadata();
     const stacked = await sharp(file("public/brand/logo-full-480.png")).metadata();
     expect(full.format).toBe("webp");
     expect([full.width, full.height]).toEqual([stacked.width, stacked.height]);
 
-    const circle = await sharp(file("site/brand/logo-circle.webp")).metadata();
+    const circle = await sharp(file("web/public/brand/logo-circle.webp")).metadata();
     expect(circle.format).toBe("webp");
     expect([circle.width, circle.height]).toEqual([224, 224]);
     // Lossy WebP keeps arbitrary colour under fully transparent pixels, so compare the disc as the
-    // footer shows it: over its chocolate background.
-    const onFooter = { background: "#3f1d0e" }; // site/styles.css --choc
+    // footer shows it: over its wine background.
+    const onFooter = { background: "#3f1410" }; // web/app/globals.css --ink
     const expected = await sharp(CIRCLE)
       .resize(224, 224, { fit: "contain", background: transparent })
       .flatten(onFooter)
       .raw()
       .toBuffer();
-    const actual = await sharp(file("site/brand/logo-circle.webp"))
+    const actual = await sharp(file("web/public/brand/logo-circle.webp"))
       .flatten(onFooter)
       .raw()
       .toBuffer();

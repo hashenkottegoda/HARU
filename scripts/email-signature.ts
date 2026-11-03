@@ -106,7 +106,7 @@ async function logoArtwork(source: string) {
   return { png, ratio: width / height };
 }
 
-/** Writes the slices to site/brand/email/ and returns their paths and sizes for the log. */
+/** Writes the slices to web/public/brand/email/ and returns their paths and sizes for the log. */
 export async function buildEmailSignature(root: string, source: string) {
   const logo = await logoArtwork(source);
   const logoWidth = LOGO_HEIGHT * logo.ratio;
@@ -144,7 +144,7 @@ ${rows}
   ];
   const written: string[] = [];
   for (const s of slices) {
-    const out = path.join(root, `site/brand/email/${s.file}.png`);
+    const out = path.join(root, `web/public/brand/email/${s.file}.png`);
     await sharp(card)
       .extract({
         left: s.left * SCALE,
@@ -154,7 +154,7 @@ ${rows}
       })
       .png()
       .toFile(out);
-    written.push(`site/brand/email/${s.file}.png ${s.width}x${s.height} (CSS px)`);
+    written.push(`web/public/brand/email/${s.file}.png ${s.width}x${s.height} (CSS px)`);
   }
   return written;
 }

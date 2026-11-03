@@ -1,112 +1,132 @@
-// @vitest-environment jsdom
-// QA3: the public coming-soon site (site/, ARCH D-50, D-57) and the §7.1 logo table.
-// D-50: no ordering, prices, forms or contact links, and no scripts (the CSP allows none) except
-// the JSON-LD block. Images keep width/height and alt text, the page outline is sound, in-page
-// links resolve, every referenced asset exists, and the text colour pairs in styles.css pass
-// WCAG AA. docs/SEO.md: sitemap <lastmod> is a valid date. ARCH §7.1: each <BrandLogo> usage
-// matches the "Where it appears" table.
+// QA3: the public site's sources (web/, ARCH D-50, D-58, D-59) and the §7.1 logo table.
+// The pages themselves (outline, images, assets, contacts, the reel) are checked against the
+// built export in tests/e2e-site/public-site.spec.ts. Here: the stylesheet's text pairs pass
+// WCAG AA, the CSP allows only the site's own files, the sitemap is sound, every asset the
+// sources name exists, and each <BrandLogo> usage matches the ARCH §7.1 table.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
-const parse = (p: string) => new DOMParser().parseFromString(read(p), "text/html");
 
-const PAGES = ["site/index.html", "site/404.html"] as const;
+const SOURCES = [
+  "web/app/layout.tsx",
+  "web/app/page.tsx",
+  "web/app/connect/page.tsx",
+  "web/app/not-found.tsx",
+  "web/components/Header.tsx",
+  "web/components/Reel.tsx",
+  "web/components/Footer.tsx",
+  "web/lib/seo.ts",
+] as const;
 
-describe.each(PAGES)("%s (D-50)", (page) => {
-  const doc = parse(page);
-
-  it("has no scripts other than JSON-LD, and the JSON-LD parses", () => {
-    for (const script of doc.querySelectorAll("script")) {
-      expect(script.getAttribute("type")).toBe("application/ld+json");
-      expect(script.getAttribute("src")).toBeNull();
-      expect(() => JSON.parse(script.textContent ?? "") as unknown).not.toThrow();
-    }
-    // No inline event handlers or javascript: URLs either.
-    for (const el of doc.querySelectorAll("*")) {
-      for (const attr of el.getAttributeNames()) expect(attr.startsWith("on"), attr).toBe(false);
-    }
-    expect(read(page)).not.toMatch(/javascript:/i);
-  });
-
-  it("has no forms, inputs, ordering, prices or contact links", () => {
-    expect(doc.querySelectorAll("form, input, textarea, select, button, iframe")).toHaveLength(0);
-    const hrefs = [...doc.querySelectorAll("[href]")].map((a) => a.getAttribute("href") ?? "");
-    for (const href of hrefs) {
-      expect(href).not.toMatch(/^(mailto:|tel:|sms:)/i);
-      expect(href).not.toMatch(/wa\.me|whatsapp|facebook|instagram|tiktok|twitter|x\.com/i);
-    }
-    const text = doc.body.textContent ?? "";
-    expect(text).not.toMatch(/Rs\.?\s*\d|LKR\s*\d|\bprice|\bbuy\b|order now|add to cart/i);
-  });
-
-  it("every <img> has width, height and an alt attribute matching the file's proportions", async () => {
-    for (const img of doc.querySelectorAll("img")) {
-      const src = img.getAttribute("src") ?? "";
-      expect(img.hasAttribute("alt"), src).toBe(true);
-      const width = Number(img.getAttribute("width"));
-      const height = Number(img.getAttribute("height"));
-      expect(width, src).toBeGreaterThan(0);
-      expect(height, src).toBeGreaterThan(0);
-      const meta = await sharp(path.join(root, "site", src)).metadata();
-      expect([meta.width, meta.height], src).toEqual([width, height]);
-    }
-  });
-
-  it("has a single h1 and no skipped heading levels", () => {
-    expect(doc.querySelectorAll("h1")).toHaveLength(1);
-    let previous = 0;
-    for (const h of doc.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
-      const level = Number(h.tagName[1]);
-      expect(level - previous, h.textContent ?? "").toBeLessThanOrEqual(1);
-      previous = level;
-    }
-  });
-
-  it("in-page links point to existing ids and every local asset exists", () => {
-    for (const el of doc.querySelectorAll("[href], [src]")) {
-      const ref = el.getAttribute("href") ?? el.getAttribute("src") ?? "";
-      if (ref.startsWith("#")) {
-        expect(doc.getElementById(ref.slice(1)), ref).not.toBeNull();
-      } else if (ref.startsWith("/") && ref !== "/") {
-        expect(existsSync(path.join(root, "site", ref)), ref).toBe(true);
-      }
-    }
-  });
-});
-
-describe("site/index.html specifics", () => {
-  const doc = parse("site/index.html");
-
-  it("the skip link is first and targets <main>", () => {
-    const skip = doc.querySelector("a.skip");
-    expect(skip?.getAttribute("href")).toBe("#main");
-    expect(doc.getElementById("main")?.tagName).toBe("MAIN");
-  });
-
-  it("the JSON-LD logo and images exist on disk", () => {
-    const ld = JSON.parse(
-      doc.querySelector('script[type="application/ld+json"]')?.textContent ?? "{}",
-    ) as { logo: string; image: string[] };
-    for (const url of [ld.logo, ...ld.image]) {
-      expect(url.startsWith("https://harucookies.com/"), url).toBe(true);
-      expect(existsSync(path.join(root, "site", new URL(url).pathname)), url).toBe(true);
-    }
-  });
-
-  it("uses the stacked logo in the hero and the disc in the footer (ARCH §7.1)", () => {
-    expect(doc.querySelector("header.hero img.logo")?.getAttribute("src")).toBe(
-      "/brand/logo-full.webp",
+describe("public site sources (web/)", () => {
+  it.each(SOURCES)("%s names only assets that exist in web/public", (file) => {
+    const refs = [...read(file).matchAll(/["'`(](\/(?:images|video|brand)\/[^"'`)\s]+)/g)].map(
+      (m) => m[1] ?? "",
     );
-    expect(doc.querySelector("footer img")?.getAttribute("src")).toBe("/brand/logo-circle.webp");
+    for (const ref of refs) expect(existsSync(path.join(root, "web/public", ref)), ref).toBe(true);
+  });
+
+  it("the reel lives in the root layout, so navigation never remounts it (D-59)", () => {
+    const layout = read("web/app/layout.tsx");
+    expect(layout).toMatch(/<Reel \/>/);
+    for (const page of ["web/app/page.tsx", "web/app/connect/page.tsx"])
+      expect(read(page)).not.toMatch(/<Reel\b|<video\b/);
+    // `muted` must be in the served HTML, or phones won't autoplay: the markup is static HTML.
+    expect(read("web/components/Reel.tsx")).toMatch(
+      /<video[^>]*\bautoplay muted loop playsinline\b/,
+    );
+  });
+
+  it("is a static export with folder URLs (the QR code encodes /connect/)", () => {
+    const config = read("web/next.config.ts");
+    expect(config).toMatch(/output:\s*"export"/);
+    expect(config).toMatch(/trailingSlash:\s*true/);
   });
 });
 
-describe("site/styles.css", () => {
-  const css = read("site/styles.css");
+describe("the public site's CSP (deploy/haru.caddy)", () => {
+  const csp =
+    /harucookies\.com \{[^}]*Content-Security-Policy "([^"]+)"/.exec(
+      read("deploy/haru.caddy"),
+    )?.[1] ?? "";
+  const directives = Object.fromEntries(
+    csp.split(";").map((d) => {
+      const [name = "", ...values] = d.trim().split(/\s+/);
+      return [name, values];
+    }),
+  ) as Record<string, string[]>;
+
+  it("allows only the site's own origin: no other host, no eval", () => {
+    expect(csp).not.toMatch(/https?:|\*|'unsafe-eval'|data:|blob:/);
+    expect(directives["default-src"]).toEqual(["'none'"]);
+    for (const name of [
+      "script-src",
+      "style-src",
+      "img-src",
+      "media-src",
+      "font-src",
+      "connect-src",
+    ])
+      expect(directives[name], name).toContain("'self'");
+  });
+
+  it("keeps forms, <base> and framing shut", () => {
+    expect(directives["form-action"]).toEqual(["'none'"]);
+    expect(directives["base-uri"]).toEqual(["'none'"]);
+    expect(directives["frame-ancestors"]).toEqual(["'none'"]);
+  });
+});
+
+describe("web/public/sitemap.xml (docs/SEO.md)", () => {
+  const xml = read("web/public/sitemap.xml");
+  it("lists both pages with valid <lastmod> dates", () => {
+    expect(xml).toContain("<loc>https://harucookies.com/</loc>");
+    expect(xml).toContain("<loc>https://harucookies.com/connect/</loc>");
+    for (const m of xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g))
+      expect(Number.isNaN(Date.parse(m[1] ?? "")), m[1]).toBe(false);
+  });
+  it("robots.txt points at it", () => {
+    expect(read("web/public/robots.txt")).toContain("Sitemap: https://harucookies.com/sitemap.xml");
+  });
+});
+
+// The stylesheet's text pairs (fg, bg) and focus-ring colour: the site's pink palette (D-58),
+// trialled on the public site before the app.
+const SHEETS = [
+  {
+    sheet: "web/app/globals.css",
+    ring: "pink",
+    pairs: [
+      ["ink", "cream"],
+      ["ink", "card"],
+      ["ink", "blush"],
+      ["ink", "biscuit-soft"],
+      ["ink-soft", "cream"],
+      ["ink-soft", "card"],
+      ["ink-soft", "blush"],
+      ["ink-soft", "biscuit-soft"],
+      ["pink-text", "cream"],
+      ["pink-text", "card"],
+      ["pink-text", "blush"],
+      ["pink-text", "biscuit-soft"],
+      ["rose-text", "cream"],
+      ["choc", "cream"],
+      ["pink", "cream"],
+      ["card", "pink"],
+      ["card", "pink-hover"],
+      ["card", "ink"],
+      ["cream", "ink"],
+      ["blush", "ink"],
+      ["blush-deep", "ink"],
+    ],
+  },
+] as const;
+
+describe.each(SHEETS)("$sheet", ({ sheet, ring, pairs }) => {
+  const css = read(sheet);
   const vars = Object.fromEntries(
     [...css.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
   ) as Record<string, string>;
@@ -127,38 +147,23 @@ describe("site/styles.css", () => {
   }
 
   // Text pairs as used in the stylesheet (body, lede, eyebrow/tag, pill, footer, buttons, skip).
-  it.each([
-    ["choc", "cream"],
-    ["choc", "blush"],
-    ["choc", "oat"],
-    ["choc", "card"],
-    ["choc-soft", "cream"],
-    ["choc-soft", "blush"],
-    ["choc-soft", "oat"],
-    ["choc-soft", "card"],
-    ["rose-text", "cream"],
-    ["rose-text", "card"],
-    ["rose-text", "blush"],
-    ["blush", "choc"],
-    ["cream", "choc"],
-    ["blush-deep", "choc"],
-    ["card", "choc-button"],
-    ["card", "choc-button-hover"],
-  ])("--%s text on --%s is at least 4.5:1", (fg, bg) => {
-    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  it.each(pairs.map(([fg, bg]) => [fg, bg] as [string, string]))(
+    "--%s text on --%s is at least 4.5:1",
+    (fg, bg) => {
+      expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it("the focus ring is at least 3:1 on cream, blush and card", () => {
+    for (const bg of ["cream", "blush", "card"]) expect(ratio(ring, bg)).toBeGreaterThanOrEqual(3);
   });
 
-  it("the focus ring (--rose) is at least 3:1 on cream, blush and card", () => {
-    for (const bg of ["cream", "blush", "card"])
-      expect(ratio("rose", bg)).toBeGreaterThanOrEqual(3);
-  });
-
-  it("--brand is never used for text or the focus outline", () => {
+  it("the raw logo rose (--rose, 2.87:1) is never used for text or the focus outline", () => {
     for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
       const body = rule[2] ?? "";
       // The hearts are aria-hidden SVG icons drawn in currentColor: decoration, which is allowed.
       if (/heart/.test(rule[1] ?? "")) continue;
-      expect(body, rule[1]).not.toMatch(/(^|[\s;])(color|outline|fill)\s*:\s*var\(--brand\)/);
+      expect(body, rule[1]).not.toMatch(/(^|[\s;])(color|outline|fill)\s*:\s*var\(--rose\)/);
     }
   });
 
@@ -167,16 +172,6 @@ describe("site/styles.css", () => {
     expect(block).toMatch(/animation:\s*none\s*!important/);
     expect(block).toMatch(/transition:\s*none\s*!important/);
     expect(block).toMatch(/scroll-behavior:\s*auto/);
-  });
-});
-
-describe("site/sitemap.xml (docs/SEO.md)", () => {
-  it("has a valid <lastmod> date for the home page", () => {
-    const xml = read("site/sitemap.xml");
-    const lastmod = /<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/.exec(xml)?.[1];
-    expect(lastmod).toBeDefined();
-    expect(Number.isNaN(Date.parse(lastmod ?? ""))).toBe(false);
-    expect(xml).toContain("<loc>https://harucookies.com/</loc>");
   });
 });
 

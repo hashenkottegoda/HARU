@@ -9,7 +9,8 @@
 HARU Cookies is a home-baked cookie business in Sri Lanka. This repo is its private admin
 app: it knows what's in the pantry, what every recipe costs, and exactly how much butter
 went into last Tuesday's choco chips. It's live at **https://admin.harucookies.com**, and the
-public "coming soon" page lives at **https://harucookies.com**.
+public "coming soon" site lives at **https://harucookies.com** (a small Next.js app in `web/`,
+exported as static files).
 
 ## What it does
 
@@ -48,6 +49,7 @@ You need Node 22 (`>=22.12`), pnpm 11 and Docker.
 ```bash
 cp .env.example .env              # then set BETTER_AUTH_SECRET: openssl rand -base64 32
 pnpm install
+pnpm site:install                  # the public site's own dependencies (web/)
 pnpm db:up                        # Postgres in Docker (haru + haru_test)
 pnpm db:migrate && pnpm db:seed   # schema + sample pantry
 pnpm admin:create                 # your login (password isn't echoed)
@@ -62,9 +64,11 @@ pnpm dev                          # http://localhost:3000
 | `pnpm test` | Unit tests for the pure maths, with coverage |
 | `pnpm test:integration` | Tests against the `haru_test` database |
 | `pnpm test:e2e` | Playwright at 4 screen widths, with accessibility checks |
-| `pnpm verify` | Format, lint, types, unit + integration tests and build. Run it before you call anything done |
+| `pnpm verify` | Format, lint, types, unit + integration tests, build and the public site's export. Run it before you call anything done |
 | `pnpm health` | Check env, database and pending migrations |
 | `pnpm backup` / `pnpm restore <folder>` | Database + cookie images, out and back in |
+| `pnpm site:install` / `site:dev` / `site:build` | The public site in `web/`: install, dev server on port 4321, static export |
+| `pnpm test:site` | Playwright against the built public site |
 
 The full list is in `CLAUDE.md`.
 
@@ -78,7 +82,7 @@ src/features/<feature>/   inventory, recipes, calculator, baking, reports, setti
   actions.ts              Server Actions: admin check → validate → service
   components/             UI only
 prisma/                   schema, migrations, seed
-site/                     the public coming-soon page (static)
+web/                      the public site: its own small Next.js app, exported as static files
 deploy/                   Caddy, nginx and the Gmail auto-reply script
 scripts/                  deploy, backup, restore, health, smoke tests
 docs/                     the plan, the architecture and the runbooks

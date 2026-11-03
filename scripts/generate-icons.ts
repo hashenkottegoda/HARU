@@ -1,5 +1,5 @@
 // Builds every icon and logo size from the four brand sources, for the admin app and for the public
-// site in site/, plus the auto-reply's signature card (scripts/email-signature.ts).
+// site in web/public/, plus the auto-reply's signature card (scripts/email-signature.ts).
 // Run with `pnpm icons` whenever a source changes, and commit the output.
 //
 // - public/brand/logo.png: the badge (cream disc with "HARU COOKIES"). Used where a round, square
@@ -63,7 +63,7 @@ async function stacked(width: number) {
 
 async function main() {
   await mkdir(path.join(root, "public/brand"), { recursive: true });
-  await mkdir(path.join(root, "site/brand/email"), { recursive: true });
+  await mkdir(path.join(root, "web/public/brand/email"), { recursive: true });
   const out = (file: string) => path.join(root, file);
 
   const outputs: [string, () => Promise<OutputInfo>][] = [
@@ -105,37 +105,37 @@ async function main() {
       "public/brand/logo-full-480.png",
       async () => (await stacked(480)).png().toFile(out("public/brand/logo-full-480.png")),
     ],
-    // Public site (site/, served at harucookies.com)
+    // Public site (web/public/, served at harucookies.com)
     [
-      "site/brand/logo-full.webp",
+      "web/public/brand/logo-full.webp",
       async () =>
-        (await stacked(480)).webp({ quality: 90 }).toFile(out("site/brand/logo-full.webp")),
+        (await stacked(480)).webp({ quality: 90 }).toFile(out("web/public/brand/logo-full.webp")),
     ],
     [
-      "site/brand/logo.webp",
-      () => fullLogo(360).webp({ quality: 85 }).toFile(out("site/brand/logo.webp")),
+      "web/public/brand/logo.webp",
+      () => fullLogo(360).webp({ quality: 85 }).toFile(out("web/public/brand/logo.webp")),
     ],
     [
-      "site/brand/logo-circle.webp",
+      "web/public/brand/logo-circle.webp",
       () =>
         sharp(circleSource)
           .resize(224, 224, { fit: "contain", background: transparent })
           .webp({ quality: 90 })
-          .toFile(out("site/brand/logo-circle.webp")),
+          .toFile(out("web/public/brand/logo-circle.webp")),
     ],
     [
-      "site/icon-192.png",
+      "web/public/icon-192.png",
       async () =>
         (await mark(192, MARK_PADDING.tile, cream))
           .flatten({ background: cream })
-          .toFile(out("site/icon-192.png")),
+          .toFile(out("web/public/icon-192.png")),
     ],
     [
-      "site/apple-touch-icon.png",
+      "web/public/apple-touch-icon.png",
       async () =>
         (await mark(180, MARK_PADDING.tile, cream))
           .flatten({ background: cream })
-          .toFile(out("site/apple-touch-icon.png")),
+          .toFile(out("web/public/apple-touch-icon.png")),
     ],
   ];
   for (const [file, write] of outputs) {
@@ -149,8 +149,8 @@ async function main() {
   );
   const ico = await pngToIco(pngs);
   await writeFile(out("src/app/favicon.ico"), ico);
-  await writeFile(out("site/favicon.ico"), ico);
-  console.log(`src/app/favicon.ico and site/favicon.ico ${icoSizes.join("/")}`);
+  await writeFile(out("web/public/favicon.ico"), ico);
+  console.log(`src/app/favicon.ico and web/public/favicon.ico ${icoSizes.join("/")}`);
 
   for (const line of await buildEmailSignature(root, logo)) console.log(line);
 }
