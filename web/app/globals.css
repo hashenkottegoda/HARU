@@ -1127,7 +1127,8 @@ body {
 .content-inner > *:nth-child(3) {
   animation-delay: 0.24s;
 }
-/* Reduced motion: the reel shows its still frame instead of playing; nothing moves. */
+/* Reduced motion: no animations, transitions or smooth scrolling. The reel still plays (owner
+   decision, ARCH D-60: a silent product loop with a pause button). */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1137,14 +1138,6 @@ body {
   *::after {
     animation: none !important;
     transition: none !important;
-  }
-  /* Without scripts nothing can pause the video, so the still replaces it. With scripts it
-     waits on its poster with the play button (ReelMotion). */
-  .reel:not(.has-controls) video {
-    display: none;
-  }
-  .reel:not(.has-controls) .reel-still {
-    display: block;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),

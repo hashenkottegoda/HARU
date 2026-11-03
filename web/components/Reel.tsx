@@ -8,10 +8,10 @@ import { ReelMotion } from "./ReelMotion";
 // The markup is static HTML on purpose: React doesn't write the `muted` attribute into
 // server-rendered HTML, and without it phones refuse to autoplay. The video, still, tag and
 // sticker are decorative (hidden from screen readers); the one control is the pause/play button
-// (WCAG 2.2.2), which ReelMotion shows once scripts run. It is also the way to start the video
-// when a phone won't autoplay it (iPhone Low Power Mode) or reduced motion keeps it paused.
-// Without scripts the poster shows at once while the video loads, and with reduced motion the
-// still replaces it. The round sticker shows on the home page only (CSS).
+// (WCAG 2.2.2), which ReelMotion shows once scripts run. The video autoplays everywhere, also with
+// reduced motion (ARCH D-60); where a phone still refuses (iPhone Low Power Mode), the visitor's
+// first tap starts it. The poster shows at once while the video loads; the still stays hidden.
+// The round sticker shows on the home page only (CSS).
 const REEL_HTML = `
 <video aria-hidden="true" src="/video/haru_main-hd.mp4" poster="/video/haru_main-hd-poster.webp" width="720" height="1024"
   autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>

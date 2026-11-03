@@ -5,8 +5,8 @@
 //   or prices (D-50).
 // - /connect/ is the one page with contact links (D-58); the home page has none.
 // - The reel is muted, looping and inline, and keeps playing (same element, time still running)
-//   when moving between the pages (D-59). Its button pauses and plays it (WCAG 2.2.2); with
-//   reduced motion it waits, paused, for the button (D-60).
+//   when moving between the pages (D-59). Its button pauses and plays it (WCAG 2.2.2). It
+//   autoplays also with reduced motion, with or without scripts (owner's decision, D-60).
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoAxeViolations, expectNoHorizontalOverflow } from "../e2e/helpers";
 
@@ -215,26 +215,24 @@ test("the reel's button pauses and plays it (WCAG 2.2.2)", async ({ page }) => {
 
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
-  test("the reel waits, paused on its poster, until the visitor presses play", async ({ page }) => {
+  test("the reel still autoplays on both pages (owner's decision, D-60)", async ({ page }) => {
     for (const path of PAGES) {
       await open(page, path);
       const video = page.locator(".reel video");
-      await expect(page.getByRole("button", { name: "Play the video" })).toBeVisible();
-      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-      expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(0);
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+      await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.3);
+      await expect(page.getByRole("button", { name: "Pause the video" })).toBeVisible();
     }
-    await page.getByRole("button", { name: "Play the video" }).click();
-    await expect
-      .poll(() => page.locator(".reel video").evaluate((v: HTMLVideoElement) => v.paused))
-      .toBe(false);
   });
 
   test.describe("without scripts", () => {
     test.use({ javaScriptEnabled: false });
-    test("the still replaces the video", async ({ page }) => {
+    test("the video shows and the still stays hidden", async ({ page }) => {
       await page.goto("/connect/");
-      await expect(page.locator(".reel video")).toBeHidden();
-      await expect(page.locator(".reel .reel-still")).toBeVisible();
+      await expect(page.locator(".reel video")).toBeVisible();
+      await expect(page.locator(".reel .reel-still")).toBeHidden();
     });
   });
 });
