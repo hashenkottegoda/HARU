@@ -46,7 +46,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm site:install
       - run: pnpm verify
+      # The public site against its built export (tests/e2e-site). Google Chrome, as the reel is
+      # H.264, which Playwright's own Chromium can't play on Linux.
+      - run: pnpm exec playwright install --with-deps chrome
+      - run: pnpm test:site
 
   deploy:
     needs: check

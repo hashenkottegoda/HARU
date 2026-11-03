@@ -27,8 +27,8 @@ if "${compose[@]}" ps --status running db 2>/dev/null | grep -q db; then
   bash scripts/backup.sh
 fi
 
-echo "Building the app image (a few minutes)…"
-"${compose[@]}" build app
+echo "Building the app and public site images (a few minutes)…"
+"${compose[@]}" build app site
 echo "Applying database migrations and starting…"
 "${compose[@]}" up -d --remove-orphans
 

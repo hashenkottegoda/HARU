@@ -14,9 +14,11 @@ Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space         → 12
                                                                 └─ PostgreSQL 16 container (no port)
 ```
 
-- The public coming-soon site is the repo's `site/` folder (static files, no scripts, forms or
-  cookies; ARCH D-50). It's served by the `site` container, so a `git pull` updates it. Google
-  may index it; the admin sends `noindex` on every response. SEO setup and upkeep: `docs/SEO.md`.
+- The public site is the repo's `web/` folder: a small Next.js app built as a static export
+  (plain files, no server process, no database, no forms or cookies; ARCH D-50, D-58, D-59).
+  `web/Dockerfile` builds the export and copies it into the `site` nginx container, so
+  `scripts/deploy.sh` rebuilds it on every update. Google may index it; the admin sends
+  `noindex` on every response. SEO setup and upkeep: `docs/SEO.md`.
 - DNS (Cloudflare, **DNS only**/grey cloud): A records `@`, `www` and `admin` →
   `51.79.222.104`, plus the Google Search Console `google-site-verification` TXT record on `@`
   (keep it).
@@ -227,8 +229,9 @@ your phone and your computer.
 ## Updating HARU later
 
 **Automatically:** every push to `master` runs `.github/workflows/deploy.yml` on GitHub. It
-first runs `pnpm verify` (format, lint, types, unit and integration tests against a throwaway
-database, production build); only if that passes does it sign in to the server and run
+first runs `pnpm site:install` and `pnpm verify` (format, lint, types, unit and integration
+tests against a throwaway database, the admin's production build and the public site's static
+export); only if that passes does it sign in to the server and run
 `git pull --ff-only && bash scripts/deploy.sh`. A failed check deploys nothing, and a failed
 build leaves the running version in place. Watch it under the repository's **Actions** tab;
 GitHub emails the repository owner when a run fails. **Run workflow** there redeploys by hand.
@@ -252,7 +255,8 @@ How it is locked down:
 cd ~/HARU && git pull --ff-only && bash scripts/deploy.sh
 ```
 
-`deploy.sh` takes a backup first, rebuilds, applies any database migrations and restarts HARU.
+`deploy.sh` takes a backup first, rebuilds the app and the public site (`app` and `site`),
+applies any database migrations and restarts HARU.
 The lecture app isn't touched. If the new Caddy file changed (`deploy/haru.caddy`), repeat the
 `cp` and `validate` lines of step 6; the automatic deploy doesn't do this (it has no `sudo`).
 
@@ -287,6 +291,41 @@ take a few minutes to get the certificates for a newly registered domain; it ret
 To undo: copy `haru.caddy.before-harucookies` back to `/etc/caddy/haru.caddy` and `.env.before-harucookies`
 to `.env`, reload Caddy and run `bash scripts/deploy.sh`.
 
+## Public site as a Next.js app (2026-11-03, ARCH D-59)
+
+The public site moved from the static `site/` folder to the Next.js app in `web/`, built as a
+static export and still served by nginx on `127.0.0.1:3001`. Every URL stays the same. The
+automatic deploy builds the new `site` image by itself, but the site's CSP in
+`deploy/haru.caddy` changed (it now allows the site's own scripts and the page-data fetches,
+and Google Fonts is gone), and Caddy is only updated by hand.
+
+This first deploy takes harucookies.com down for a few minutes: `git pull` removes `site/`
+while the old `site` container still serves that folder, until `deploy.sh` has built the new
+image and started it (404s meanwhile, including the signature card images). Later deploys don't,
+because the running container serves its own copy of the files.
+
+Once, on the server, after the deploy has run:
+
+```bash
+cd ~/HARU && sudo cp deploy/haru.caddy /etc/caddy/haru.caddy
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+```
+
+Check: `Valid configuration`. Then open https://harucookies.com, tap **Say hello** and go back:
+the reel keeps playing without reloading, and the browser console shows no CSP errors.
+Until the new Caddy file is in place, the old CSP blocks the site's scripts, fonts and reel, so
+the page loads without them and every link reloads it.
+
+On your Mac (the site has its own dependencies, outside the root pnpm workspace):
+
+| Command | Does |
+|---|---|
+| `pnpm site:install` | Install the site's dependencies (once, and after `web/pnpm-lock.yaml` changes) |
+| `pnpm site:dev` | Dev server at http://127.0.0.1:4321 |
+| `pnpm site:build` | Static export to `web/out/` (also the last step of `pnpm verify`) |
+| `pnpm site:serve` | Serve `web/out/` at http://127.0.0.1:4321, as nginx would |
+| `pnpm test:site` | Build the site and run its Playwright tests against it (`tests/e2e-site/`) |
+
 ## Automatic email replies (Gmail Apps Script, ARCH D-53)
 
 Customers who write to `orders@harucookies.com` get a short automatic "we've received your
@@ -320,7 +359,7 @@ vacation responder and any filter that sends a template, so customers don't get 
 The reply is the designed HTML email in `replyHtml_()` plus the same text in `REPLY_TEXT` for
 apps that show plain text; change both together. The signature is the box sticker's layout as a
 small card (logo and "Your Cookie Moment", a rose line, then phone, email, website, Instagram and
-Facebook with the sticker's icons). It is made of images (`site/brand/email/card-*.png`, drawn by
+Facebook with the sticker's icons). It is made of images (`web/public/brand/email/card-*.png`, drawn by
 `scripts/email-signature.ts` when you run `pnpm icons`), because Gmail's dark mode recolours HTML
 backgrounds and text but not images, so the card looks the same in light and dark mode. Each
 contact row is its own image and link; Facebook becomes a link once `FACEBOOK_URL` is filled in.
