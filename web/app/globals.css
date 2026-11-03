@@ -1,21 +1,22 @@
-/* HARU Cookies public site (harucookies.com, ARCH D-58, D-59): one stylesheet for every page.
-   The original HARU hot pink as the hero colour, tied to the logo by its own colours (rose for
-   decoration, chocolate for the wordmark, biscuit and cream for warmth).
+/* HARU Cookies public site (harucookies.com, ARCH D-58 to D-60): one stylesheet for every page.
+   Every pink comes from the logo (D-60): its rose for the header band and decoration, its
+   deeper COOKIES rose for buttons and pink words, chocolate for the wordmark, biscuit and
+   cream for warmth.
 
-   Layout: a hot pink header band with the logo on a cream tab; then the page grid, where the
+   Layout: a logo-rose header band with the logo on a cream tab; then the page grid, where the
    HARU reel (in the root layout, so it keeps playing across pages) always holds the same slot:
-   left of the page content from 1024px, stacked on phones. A page's `.content` fills the slot
+   left of the page content from 64rem, stacked on phones. A page's `.content` fills the slot
    beside it and its optional `.below` runs full width under both. Then the original site's
    footer (disc logo over a dark band). Header, page and footer share one container and gutter. */
 :root {
   --cream: #fef7ec;
   --card: #ffffff;
-  --blush: #fde4ea;
-  --blush-deep: #f9c3cc;
+  --blush: #fbe2de; /* the logo rose, 15% on cream */
+  --blush-deep: #f6c6cb; /* the logo rose, 35% on cream */
   --rose: #e76b8d;
-  --pink: #d81b55;
-  --pink-hover: #b8164a;
-  --pink-text: #b0124a;
+  --pink: #bf3f69; /* the logo's COOKIES rose: buttons and pink words (white text 5.08:1) */
+  --pink-hover: #a63a5c;
+  --pink-text: #a63a5c;
   --choc: #753418;
   --ink: #3f1410;
   --ink-soft: #7a4a50;
@@ -29,28 +30,35 @@
 
   /* One container and gutter for header, page and footer. Below 1024px the page is a single
      centred column (--col) and the header narrows to it, so the logo tab sits over the reel. */
-  --max: 1120px;
-  --col: 440px;
-  --gutter: 20px;
+  --max: 70rem;
+  --col: 27.5rem;
+  --gutter: 1.25rem;
 
   /* Header scale (phone; tablet and desktop below): band height, logo-mark size, tab padding. */
   --safe: env(safe-area-inset-top, 0px);
-  --band: 56px;
-  --mark: 46px;
-  --tab-pt: 10px;
-  --tab-pb: 12px;
-  --tab-pl: 12px;
-  --tab-pr: 16px;
+  --band: 3.5rem;
+  --mark: 2.875rem;
+  --tab-pt: 0.625rem;
+  --tab-pb: 0.75rem;
+  --tab-pl: 0.75rem;
+  --tab-pr: 1rem;
   --tab-h: calc(var(--tab-pt) + var(--mark) + var(--tab-pb));
-  --below-tab: 24px;
+  --below-tab: 1.5rem;
   color-scheme: light;
 }
 
 * {
   box-sizing: border-box;
 }
+/* Sizes are in rem, so the whole layout scales from the root size. It is the reader's own text
+   size (100%) up to a 1600x900-sized window; on bigger screens it grows with the window, by
+   width and height (whichever is smaller), so a 1920, 2560 or 4K monitor shows the same
+   composition as a laptop instead of a small island in empty cream. Media queries stay in px. */
 html {
   -webkit-text-size-adjust: 100%;
+  font-size: max(100%, min(1vw, 1.75vh));
+  /* The body is a size container (no background propagation), so the canvas gets the cream. */
+  background: var(--cream);
 }
 body {
   margin: 0;
@@ -60,6 +68,13 @@ body {
   font-size: 1rem;
   line-height: 1.55;
   overflow-x: hidden;
+  /* Short pages still fill the screen: the footer sits at the bottom, never mid-screen. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+body > main {
+  flex: 1 0 auto;
 }
 h1,
 h2 {
@@ -85,7 +100,7 @@ video {
 :focus-visible {
   outline: 3px solid var(--pink);
   outline-offset: 3px;
-  border-radius: 12px;
+  border-radius: 0.75rem;
 }
 .sprite {
   position: absolute;
@@ -102,18 +117,18 @@ video {
 }
 .skip {
   position: absolute;
-  left: 16px;
-  top: -60px;
+  left: 1rem;
+  top: -3.75rem;
   z-index: 10;
-  padding: 10px 16px;
-  border-radius: 12px;
+  padding: 0.625rem 1rem;
+  border-radius: 0.75rem;
   background: var(--ink);
   color: var(--card);
   font-weight: 800;
   text-decoration: none;
 }
 .skip:focus {
-  top: 16px;
+  top: 1rem;
 }
 .topbar-inner,
 .page {
@@ -124,7 +139,7 @@ video {
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
 }
 
-/* ---------- Header: a hot pink band with the logo on a cream tab ----------
+/* ---------- Header: a logo-rose band with the logo on a cream tab ----------
    The logo is drawn for a light ground, so it never sits on the pink: it gets its own cream
    tab, hung from the top edge, in its true colours (chocolate HARU, rose COOKIES). One scale
    drives band, tab and mark; the tab always overhangs the band by the same rhythm and the page
@@ -132,14 +147,15 @@ video {
 .topbar {
   position: relative;
   z-index: 2;
-  background: var(--pink);
-  color: var(--card);
+  /* The logo's own rose, with wine text (5.22:1): white on it would fail (3.05:1). */
+  background: var(--rose);
+  color: var(--ink);
 }
 .topbar-inner {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
   height: calc(var(--band) + var(--safe));
   padding-top: var(--safe);
 }
@@ -147,24 +163,24 @@ video {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   margin-top: calc(var(--safe) * -1);
   padding: calc(var(--tab-pt) + var(--safe)) var(--tab-pr) var(--tab-pb) var(--tab-pl);
-  border-radius: 0 0 22px 22px;
+  border-radius: 0 0 1.375rem 1.375rem;
   background: var(--cream);
-  box-shadow: 0 12px 24px -14px color-mix(in srgb, var(--ink) 55%, transparent);
+  box-shadow: 0 0.75rem 1.5rem -0.875rem color-mix(in srgb, var(--ink) 55%, transparent);
   color: var(--choc);
   text-decoration: none;
   transition: box-shadow 0.2s var(--ease);
 }
 .brand:hover {
-  box-shadow: 0 16px 28px -14px color-mix(in srgb, var(--ink) 70%, transparent);
+  box-shadow: 0 1rem 1.75rem -0.875rem color-mix(in srgb, var(--ink) 70%, transparent);
 }
 /* Focus ring drawn inside the tab, so it shows on cream rather than vanishing on the pink. */
 .brand:focus-visible {
   outline: 3px solid var(--pink);
-  outline-offset: -7px;
-  border-radius: 0 0 22px 22px;
+  outline-offset: -0.4375rem;
+  border-radius: 0 0 1.375rem 1.375rem;
 }
 .brand-mark {
   width: var(--mark);
@@ -195,9 +211,9 @@ video {
   display: inline-flex;
   align-self: center;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   min-width: 0;
-  color: var(--card);
+  color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 800;
   line-height: 1.2;
@@ -208,17 +224,17 @@ video {
 }
 .top-note svg {
   flex: none;
-  width: 14px;
+  width: 0.875rem;
   height: auto;
-  color: var(--blush-deep);
+  color: var(--pink);
 }
 
 /* ---------- Page ---------- */
 .page {
   display: grid;
-  gap: 32px;
+  gap: 2rem;
   padding-top: calc(var(--tab-h) - var(--band) + var(--below-tab));
-  padding-bottom: 8px;
+  padding-bottom: 0.5rem;
 }
 
 /* The reel: a large rounded frame floating on a soft glow of the logo's rose and biscuit,
@@ -227,7 +243,7 @@ video {
   position: relative;
   width: 100%;
   /* On short screens (phones held sideways) the reel shrinks to fit the screen height. */
-  max-width: min(var(--col), calc((100svh - 64px) * 0.8));
+  max-width: min(var(--col), calc((100svh - 4rem) * 0.8));
   aspect-ratio: 4 / 5;
   margin: 0 auto;
   isolation: isolate;
@@ -242,14 +258,16 @@ video {
     radial-gradient(60% 55% at 22% 18%, var(--rose) 0%, transparent 70%),
     radial-gradient(60% 55% at 82% 86%, var(--biscuit) 0%, transparent 70%),
     radial-gradient(50% 50% at 50% 50%, var(--blush-deep) 0%, transparent 80%);
-  filter: blur(28px);
+  filter: blur(1.75rem);
   opacity: 0.75;
+  /* Its own layer: the blur is drawn once, not again for every frame of the video above it. */
+  will-change: transform;
 }
 .reel::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 28px;
+  border-radius: 1.75rem;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card) 45%, transparent);
   pointer-events: none;
 }
@@ -258,21 +276,59 @@ video {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 28px;
+  border-radius: 1.75rem;
   background: var(--biscuit-soft);
 }
 .reel-still {
   display: none;
 }
+/* The pause/play button: a 44px cream disc in the reel's corner, opposite the tag. */
+.reel-toggle {
+  position: absolute;
+  right: 0.875rem;
+  bottom: 0.875rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 0.375rem 1rem color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.reel-toggle[hidden] {
+  display: none;
+}
+.reel-toggle:hover {
+  color: var(--pink);
+}
+.reel-toggle:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+}
+.reel-toggle svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.reel .i-play,
+.reel[data-playing="false"] .i-pause {
+  display: none;
+}
+.reel[data-playing="false"] .i-play {
+  display: block;
+}
 .reel-tag {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  left: 0.875rem;
+  bottom: 0.875rem;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px 7px 12px;
-  border-radius: 999px;
+  gap: 0.5rem;
+  padding: 0.4375rem 0.875rem 0.4375rem 0.75rem;
+  border-radius: 62.4375rem;
   background: var(--card);
   color: var(--ink);
   font-family: var(--font-display);
@@ -281,8 +337,8 @@ video {
   white-space: nowrap;
 }
 .live-dot {
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: var(--pink);
   animation: live 1.6s ease-out infinite;
@@ -292,21 +348,21 @@ video {
     box-shadow: 0 0 0 0 var(--blush-deep);
   }
   100% {
-    box-shadow: 0 0 0 7px transparent;
+    box-shadow: 0 0 0 0.4375rem transparent;
   }
 }
 
 /* ---------- Content ---------- */
 .content-inner {
   display: grid;
-  gap: 32px;
+  gap: 2rem;
   width: 100%;
   max-width: var(--col);
   margin-inline: auto;
 }
 .greeting {
   display: grid;
-  gap: 16px;
+  gap: 1rem;
   justify-items: center;
   text-align: center;
 }
@@ -321,15 +377,20 @@ h1 em {
   white-space: nowrap;
   color: var(--pink);
 }
+/* A lede line that starts on its own (the thank-you, so /connect/'s lede is two lines). */
+.lede-line {
+  display: block;
+}
 .lede {
-  max-width: 32ch;
+  max-width: 46ch;
+  text-wrap: balance;
   font-size: 1.0625rem;
   color: var(--ink-soft);
 }
 
 .links-block {
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .eyebrow {
   font-family: var(--font-body);
@@ -344,15 +405,15 @@ h1 em {
 .links,
 .quick {
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .link {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 68px;
-  padding: 10px 18px 10px 10px;
-  border-radius: 20px;
+  gap: 0.875rem;
+  min-height: 4.25rem;
+  padding: 0.625rem 1.125rem 0.625rem 0.625rem;
+  border-radius: 1.25rem;
   background: var(--card);
   border: 1px solid var(--blush-deep);
   color: var(--ink);
@@ -369,21 +430,21 @@ h1 em {
   transform: none;
 }
 .link:focus-visible {
-  border-radius: 20px;
+  border-radius: 1.25rem;
 }
 .link-ico {
   flex: none;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.875rem;
   background: var(--blush);
   color: var(--pink-text);
 }
 .link-ico svg {
-  width: 22px;
-  height: 22px;
+  width: 1.375rem;
+  height: 1.375rem;
 }
 .link-text {
   display: grid;
@@ -403,8 +464,8 @@ h1 em {
 }
 .link-arrow {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   color: var(--ink-soft);
   transition: transform 0.2s var(--ease);
 }
@@ -412,7 +473,7 @@ h1 em {
   transform: translateX(3px);
   color: var(--pink-text);
 }
-/* The page's one primary action: hot pink, white text (4.99:1). */
+/* The page's one primary action: the COOKIES rose, white text (5.08:1). */
 .link-lead {
   background: var(--pink);
   border-color: var(--pink);
@@ -438,10 +499,10 @@ h1 em {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 8px 14px;
-  border-radius: 999px;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 62.4375rem;
   border: 2px solid var(--blush-deep);
   background: var(--card);
   color: var(--ink);
@@ -456,38 +517,38 @@ h1 em {
   transform: translateY(-1px);
 }
 .quick-link:focus-visible {
-  border-radius: 999px;
+  border-radius: 62.4375rem;
 }
 .quick-link svg {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   color: var(--pink-text);
 }
 
 .share {
   display: flex;
-  gap: 14px;
+  gap: 0.875rem;
   align-items: flex-start;
-  padding: 18px 20px;
-  border-radius: 20px;
+  padding: 1.125rem 1.25rem;
+  border-radius: 1.25rem;
   background: var(--biscuit-soft);
 }
 .share-heart {
   flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
   background: var(--card);
   color: var(--rose);
 }
 .share-heart svg {
-  width: 20px;
+  width: 1.25rem;
   height: auto;
 }
 .share h2 {
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
   font-size: 1.25rem;
   font-weight: 600;
 }
@@ -503,22 +564,22 @@ h1 em {
 .foot {
   display: grid;
   justify-items: center;
-  gap: 12px;
-  margin-top: 96px;
-  padding: 0 var(--gutter) max(32px, env(safe-area-inset-bottom, 0px));
+  gap: 0.75rem;
+  margin-top: 6rem;
+  padding: 0 var(--gutter) max(2rem, env(safe-area-inset-bottom, 0px));
   background: var(--ink);
   color: var(--blush);
   text-align: center;
 }
 .foot-logo {
-  width: 112px;
+  width: 7rem;
   height: auto;
-  margin-top: -56px;
+  margin-top: -3.5rem;
   border-radius: 50%;
-  box-shadow: 0 0 0 7px var(--ink);
+  box-shadow: 0 0 0 0.4375rem var(--ink);
 }
 .foot-line {
-  margin-top: 4px;
+  margin-top: 0.25rem;
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 1.25rem;
@@ -538,11 +599,11 @@ h1 em {
 .sticker {
   display: none;
   position: absolute;
-  right: -10px;
-  top: 20px;
-  width: clamp(96px, 12vw, 132px);
+  right: -0.625rem;
+  top: 1.25rem;
+  width: clamp(6rem, 12vw, 8.25rem);
   transform: rotate(10deg);
-  filter: drop-shadow(0 10px 14px color-mix(in srgb, var(--ink) 18%, transparent));
+  filter: drop-shadow(0 0.625rem 0.875rem color-mix(in srgb, var(--ink) 18%, transparent));
 }
 .page:has(.home) .sticker {
   display: block;
@@ -560,6 +621,7 @@ h1 em {
   fill: var(--pink-text);
   font-family: var(--font-body);
   font-weight: 800;
+  /* SVG user units (the 200-unit viewBox), not rem: the text must fit its ring at any size. */
   font-size: 19px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -569,24 +631,18 @@ h1 em {
 }
 
 /* ---------- Home: the original coming-soon page, in this theme ---------- */
-/* Phones: the hello first, then the reel (as the original hero); from 1024px the reel sits left. */
-.page:has(.home) .reel {
-  order: 1;
-}
-.page:has(.home) .below {
-  order: 2;
-}
+/* The hero copy follows /connect/'s layout: the heading and lede in the same place (a .greeting),
+   then the opening-soon pill and the buttons. */
 .hero-copy {
   justify-items: center;
   text-align: center;
-  gap: 20px;
 }
 .soon {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 16px 6px 12px;
-  border-radius: 999px;
+  gap: 0.625rem;
+  padding: 0.375rem 1rem 0.375rem 0.75rem;
+  border-radius: 62.4375rem;
   background: var(--card);
   border: 1px solid var(--blush-deep);
   color: var(--pink-text);
@@ -595,19 +651,15 @@ h1 em {
   letter-spacing: 0.04em;
 }
 .soon .dot {
-  width: 10px;
-  height: 10px;
+  width: 0.625rem;
+  height: 0.625rem;
   border-radius: 50%;
   background: var(--rose);
-  box-shadow: 0 0 0 4px var(--blush);
+  box-shadow: 0 0 0 0.25rem var(--blush);
 }
 .home h1 em {
   font-style: normal;
   color: var(--pink);
-}
-.home .lede {
-  font-size: 1.1875rem;
-  line-height: 1.5;
 }
 
 /* Buttons: in-page links and the way to /connect/ (no ordering, D-50). */
@@ -615,16 +667,16 @@ h1 em {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  margin-top: 4px;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
 }
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 10px 22px;
-  border-radius: 999px;
+  min-height: 3rem;
+  padding: 0.625rem 1.375rem;
+  border-radius: 62.4375rem;
   font-weight: 800;
   text-decoration: none;
   transition:
@@ -636,7 +688,7 @@ h1 em {
   transform: translateY(-1px);
 }
 .btn:focus-visible {
-  border-radius: 999px;
+  border-radius: 62.4375rem;
 }
 .btn-primary {
   background: var(--pink);
@@ -663,7 +715,7 @@ body {
 .below {
   grid-column: 1 / -1;
   margin-inline: calc(50% - 50cqw);
-  margin-top: 24px;
+  margin-top: 1.5rem;
 }
 .wrap {
   width: 100%;
@@ -673,16 +725,16 @@ body {
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
 }
 .section {
-  padding-block: clamp(56px, 8vw, 104px);
-  scroll-margin-top: 16px;
+  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+  scroll-margin-top: 1rem;
 }
 .section-head {
   display: grid;
-  gap: 10px;
+  gap: 0.625rem;
   justify-items: center;
   text-align: center;
   max-width: 40rem;
-  margin: 0 auto clamp(28px, 4vw, 48px);
+  margin: 0 auto clamp(1.75rem, 4vw, 3rem);
 }
 .section h2,
 .closing h2 {
@@ -704,15 +756,15 @@ body {
 .flavours {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(16px, 2.4vw, 28px);
+  gap: clamp(1rem, 2.4vw, 1.75rem);
 }
 .flavour {
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 4px;
-  padding: 10px;
+  gap: 0.25rem;
+  padding: 0.625rem;
   min-width: 0;
-  border-radius: 24px;
+  border-radius: 1.5rem;
   background: var(--card);
   border: 1px solid var(--blush-deep);
   transition:
@@ -720,8 +772,8 @@ body {
     box-shadow 0.25s var(--ease);
 }
 .flavour:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 24px 40px -28px color-mix(in srgb, var(--ink) 45%, transparent);
+  transform: translateY(-0.25rem);
+  box-shadow: 0 1.5rem 2.5rem -1.75rem color-mix(in srgb, var(--ink) 45%, transparent);
 }
 .photo {
   position: relative;
@@ -738,13 +790,13 @@ body {
 }
 .flavour .photo {
   aspect-ratio: 4 / 3;
-  border-radius: 14px;
+  border-radius: 0.875rem;
 }
 .flavour-body {
   display: grid;
-  gap: 6px;
+  gap: 0.375rem;
   align-content: start;
-  padding: 14px 10px 12px;
+  padding: 0.875rem 0.625rem 0.75rem;
 }
 .tag {
   font-size: 0.875rem;
@@ -763,14 +815,14 @@ body {
 .gifts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(16px, 2.4vw, 28px);
-  max-width: 960px;
+  gap: clamp(1rem, 2.4vw, 1.75rem);
+  max-width: 60rem;
   margin-inline: auto;
 }
 .gift {
   position: relative;
   min-width: 0;
-  border-radius: 24px;
+  border-radius: 1.5rem;
   overflow: hidden;
   background: var(--card);
 }
@@ -780,46 +832,46 @@ body {
 }
 .gift-body {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
   display: grid;
-  gap: 4px;
-  padding: 16px 18px 18px;
-  border-radius: 16px;
+  gap: 0.25rem;
+  padding: 1rem 1.125rem 1.125rem;
+  border-radius: 1rem;
   background: var(--card);
 }
 
 .promise {
-  padding-block: clamp(48px, 6vw, 72px) 0;
+  padding-block: clamp(3rem, 6vw, 4.5rem) 0;
 }
 .promises {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(16px, 2.4vw, 28px);
+  gap: clamp(1rem, 2.4vw, 1.75rem);
 }
 .promises li {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   justify-items: center;
   text-align: center;
-  padding: clamp(22px, 3vw, 32px) 20px;
-  border-radius: 24px;
+  padding: clamp(1.375rem, 3vw, 2rem) 1.25rem;
+  border-radius: 1.5rem;
   background: var(--biscuit-soft);
 }
 .promises .ico {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 4px;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 0.25rem;
   border-radius: 50%;
   background: var(--card);
   color: var(--pink-text);
 }
 .promises .ico svg {
-  width: 24px;
-  height: 24px;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 .promises p {
   max-width: 28ch;
@@ -829,18 +881,18 @@ body {
 
 /* The closing note leaves room at the bottom for the footer's disc, which overlaps it. */
 .closing {
-  padding-block: clamp(48px, 7vw, 88px) clamp(104px, 11vw, 136px);
+  padding-block: clamp(3rem, 7vw, 5.5rem) clamp(6.5rem, 11vw, 8.5rem);
   text-align: center;
   background:
     radial-gradient(40rem 18rem at 50% 100%, var(--blush) 0%, transparent 70%), var(--cream);
 }
 .closing .wrap {
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
   justify-items: center;
 }
 .closing-heart {
-  width: 36px;
+  width: 2.25rem;
   color: var(--rose);
 }
 .closing-heart svg {
@@ -853,7 +905,7 @@ body {
   color: var(--ink-soft);
 }
 .closing .btn {
-  margin-top: 8px;
+  margin-top: 0.5rem;
 }
 .page:has(.home) + .foot {
   margin-top: 0;
@@ -898,22 +950,22 @@ body {
 /* ---------- Tablets ---------- */
 @media (min-width: 640px) {
   :root {
-    --gutter: 32px;
-    --col: 520px;
-    --band: 64px;
-    --mark: 52px;
-    --tab-pt: 12px;
-    --tab-pb: 14px;
-    --tab-pl: 14px;
-    --tab-pr: 20px;
-    --below-tab: 32px;
+    --gutter: 2rem;
+    --col: 32.5rem;
+    --band: 4rem;
+    --mark: 3.25rem;
+    --tab-pt: 0.75rem;
+    --tab-pb: 0.875rem;
+    --tab-pl: 0.875rem;
+    --tab-pr: 1.25rem;
+    --below-tab: 2rem;
   }
   .brand {
-    gap: 12px;
-    border-radius: 0 0 24px 24px;
+    gap: 0.75rem;
+    border-radius: 0 0 1.5rem 1.5rem;
   }
   .brand:focus-visible {
-    border-radius: 0 0 24px 24px;
+    border-radius: 0 0 1.5rem 1.5rem;
   }
   .wordmark b {
     font-size: 1.75rem;
@@ -931,36 +983,40 @@ body {
   .reel::after,
   .reel video,
   .reel-still {
-    border-radius: 32px;
+    border-radius: 2rem;
+  }
+  .reel-toggle {
+    right: 1.125rem;
+    bottom: 1.125rem;
   }
   .reel-tag {
-    left: 18px;
-    bottom: 18px;
+    left: 1.125rem;
+    bottom: 1.125rem;
   }
 }
 
 /* ---------- Wide screens: reel beside the content, exactly as tall ---------- */
 @media (min-width: 1024px) {
   :root {
-    --gutter: 48px;
-    --band: 72px;
-    --mark: 58px;
-    --tab-pt: 14px;
-    --tab-pb: 16px;
-    --tab-pl: 16px;
-    --tab-pr: 24px;
-    --below-tab: 48px;
+    --gutter: 3rem;
+    --band: 4.5rem;
+    --mark: 3.625rem;
+    --tab-pt: 0.875rem;
+    --tab-pb: 1rem;
+    --tab-pl: 1rem;
+    --tab-pr: 1.5rem;
+    --below-tab: 3rem;
   }
   .topbar-inner,
   .page {
     max-width: calc(var(--max) + var(--gutter) * 2);
   }
   .brand {
-    gap: 14px;
-    border-radius: 0 0 26px 26px;
+    gap: 0.875rem;
+    border-radius: 0 0 1.625rem 1.625rem;
   }
   .brand:focus-visible {
-    border-radius: 0 0 26px 26px;
+    border-radius: 0 0 1.625rem 1.625rem;
   }
   .wordmark b {
     font-size: 1.9375rem;
@@ -972,27 +1028,37 @@ body {
     font-size: 0.9375rem;
   }
   .page {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    /* The reel's column is only as wide as the reel at its tallest (the screen height below the
+       header), so on short laptops the content moves in beside it instead of leaving a gap. */
+    grid-template-columns: minmax(0, calc((100svh - 10rem) * 574 / 816)) minmax(0, 1fr);
     align-items: stretch;
-    gap: clamp(56px, 7vw, 112px);
+    gap: clamp(3.5rem, 7vw, 7rem);
   }
   .reel {
     width: auto;
     max-width: 100%;
     height: 100%;
+    /* Never taller than the screen below the header (1366x768 laptops): the reel stays whole
+       in the first view and the content beside it scrolls as usual. */
+    max-height: calc(100svh - 10rem);
+    align-self: start;
     aspect-ratio: 574 / 816;
     margin: 0 auto 0 0;
   }
+  .reel-toggle {
+    right: 1.375rem;
+    bottom: 1.375rem;
+  }
   .reel-tag {
-    left: 22px;
-    bottom: 22px;
-    padding: 9px 16px 9px 14px;
+    left: 1.375rem;
+    bottom: 1.375rem;
+    padding: 0.5625rem 1rem 0.5625rem 0.875rem;
     font-size: 0.9375rem;
   }
   .content-inner {
-    max-width: none;
+    max-width: 28.75rem;
     margin: 0;
-    gap: 32px;
+    gap: 2rem;
   }
   .greeting {
     justify-items: start;
@@ -1002,28 +1068,26 @@ body {
     text-align: left;
   }
   .foot-logo {
-    width: 128px;
-    margin-top: -64px;
+    width: 8rem;
+    margin-top: -4rem;
   }
-  /* Home: reel left, the hello right (the same slot as /connect/, so moving between the pages
-     keeps the reel in place). The hello is shorter than /connect/'s content, so the reel keeps a
-     minimum height and the hello centres beside it. */
+  /* Home: reel left, the hello right, starting at the top like /connect/'s (the same slot, so
+     moving between the pages keeps the reel in place). The hello is shorter than /connect/'s
+     content, so the reel keeps a minimum height. */
   .page:has(.home) .reel {
-    order: 0;
-    min-height: clamp(560px, calc(100svh - 160px), 760px);
+    min-height: clamp(35rem, calc(100svh - 10rem), 47.5rem);
   }
   .hero-copy {
-    align-content: center;
+    align-content: start;
     justify-items: start;
-    height: 100%;
     text-align: left;
   }
   .actions {
     justify-content: flex-start;
   }
   .sticker {
-    right: -36px;
-    top: 36px;
+    right: -2.25rem;
+    top: 2.25rem;
   }
   .lost .content-inner {
     align-content: center;
@@ -1037,7 +1101,7 @@ body {
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(0.875rem);
   }
   to {
     opacity: 1;
@@ -1074,10 +1138,12 @@ body {
     animation: none !important;
     transition: none !important;
   }
-  .reel video {
+  /* Without scripts nothing can pause the video, so the still replaces it. With scripts it
+     waits on its poster with the play button (ReelMotion). */
+  .reel:not(.has-controls) video {
     display: none;
   }
-  .reel-still {
+  .reel:not(.has-controls) .reel-still {
     display: block;
   }
   ::view-transition-group(*),

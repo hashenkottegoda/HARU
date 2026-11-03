@@ -117,6 +117,7 @@ const SHEETS = [
       ["pink", "cream"],
       ["card", "pink"],
       ["card", "pink-hover"],
+      ["ink", "rose"],
       ["card", "ink"],
       ["cream", "ink"],
       ["blush", "ink"],

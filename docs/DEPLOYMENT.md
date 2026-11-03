@@ -311,7 +311,7 @@ cd ~/HARU && sudo cp deploy/haru.caddy /etc/caddy/haru.caddy
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
 ```
 
-Check: `Valid configuration`. Then open https://harucookies.com, tap **Say hello** and go back:
+Check: `Valid configuration`. Then open https://harucookies.com, tap **Contact Us** and go back:
 the reel keeps playing without reloading, and the browser console shows no CSP errors.
 Until the new Caddy file is in place, the old CSP blocks the site's scripts, fonts and reel, so
 the page loads without them and every link reloads it.

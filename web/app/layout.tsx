@@ -38,7 +38,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#d81b55",
+  themeColor: "#e76b8d",
 };
 
 // One layout for every page: the header, the reel and the footer stay mounted across

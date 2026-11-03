@@ -116,13 +116,15 @@ export default function HomePage() {
       />
       <div className="content home">
         <div className="content-inner hero-copy">
+          <header className="greeting">
+            <h1>
+              Something sweet is <em>almost ready.</em>
+            </h1>
+            <p className="lede">{DESCRIPTION}</p>
+          </header>
           <p className="soon">
             <span className="dot" aria-hidden="true"></span>Opening soon in Sri Lanka
           </p>
-          <h1>
-            Something sweet is <em>almost ready.</em>
-          </h1>
-          <p className="lede">{DESCRIPTION}</p>
           <nav className="actions" aria-label="On this page">
             <a className="btn btn-primary" href="#flavours">
               Meet the flavours
@@ -212,7 +214,7 @@ export default function HomePage() {
             <h2 id="closing-title">The oven is warming up.</h2>
             <p>We&apos;re putting the finishing touches on the first batch. See you very soon.</p>
             <Link className="btn btn-ghost" href="/connect/">
-              Say hello
+              Contact Us
             </Link>
           </div>
         </section>

@@ -67,7 +67,8 @@ export default function ConnectPage() {
             Hello there, <em>sweet friend!</em>
           </h1>
           <p className="lede">
-            Thank you for visiting HARU Cookies. We hope every bite made your day a little sweeter.
+            <span className="lede-line">Thank you for visiting HARU Cookies.</span> We hope every
+            bite made your day a little sweeter.
           </p>
         </header>
 
