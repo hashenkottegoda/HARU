@@ -107,6 +107,18 @@ export function Sprite() {
           <path d="M2 12h20" />
         </g>
       </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M7 4h3.5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm6.5 0H17a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"
+        />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M7.5 4.2c-.7-.4-1.5.1-1.5.9v13.8c0 .8.8 1.3 1.5.9l11.3-6.9c.6-.4.6-1.3 0-1.7L7.5 4.2Z"
+        />
+      </symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24">
         <path
           fill="none"

@@ -1,10 +1,12 @@
 // The public site (web/, ARCH D-50, D-58, D-59), against the built static export.
 // - Every page: axe clean and no sideways scroll at all four widths, one h1 and no skipped
 //   heading levels, images with alt and their files' real proportions, every local asset and
-//   in-page link resolves, no forms, and no ordering or prices (D-50).
+//   in-page link resolves, no forms (the reel's pause button is the one button), and no ordering
+//   or prices (D-50).
 // - /connect/ is the one page with contact links (D-58); the home page has none.
 // - The reel is muted, looping and inline, and keeps playing (same element, time still running)
-//   when moving between the pages (D-59). Reduced motion shows the still instead.
+//   when moving between the pages (D-59). Its button pauses and plays it (WCAG 2.2.2); with
+//   reduced motion it waits, paused, for the button (D-60).
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoAxeViolations, expectNoHorizontalOverflow } from "../e2e/helpers";
 
@@ -50,7 +52,9 @@ for (const path of PAGES) {
         expect(level - prev, `heading levels ${levels.join(",")}`).toBeLessThanOrEqual(1);
         return level;
       }, 0);
-      await expect(page.locator("form, input, textarea, select, button, iframe")).toHaveCount(0);
+      await expect(
+        page.locator("form, input, textarea, select, iframe, button:not(.reel-toggle)"),
+      ).toHaveCount(0);
       const text = (await page.locator("body").textContent()) ?? "";
       expect(text).not.toMatch(/Rs\.?\s*\d|LKR\s*\d|\bprice|\bbuy\b|order now|add to cart/i);
     });
@@ -156,7 +160,8 @@ test("an unknown address shows the 404 page", async ({ page }) => {
 test("the reel plays muted, looping and inline, hidden from screen readers", async ({ page }) => {
   await open(page, "/connect/");
   const reel = page.locator(".reel");
-  await expect(reel).toHaveAttribute("aria-hidden", "true");
+  for (const part of ["video", ".reel-tag"])
+    await expect(reel.locator(part)).toHaveAttribute("aria-hidden", "true");
   const video = reel.locator("video");
   for (const attr of ["autoplay", "muted", "loop", "playsinline", "poster"])
     await expect(video).toHaveAttribute(attr, /.*/);
@@ -189,24 +194,47 @@ test("the reel keeps playing when moving between the pages (D-59)", async ({ pag
   // Still running from where it was (not restarted). It loops every ~14 s, so allow a wrap.
   expect(onHome.time > before || onHome.time < 1).toBe(true);
 
-  await page.getByRole("link", { name: "Say hello" }).click();
+  await page.getByRole("link", { name: "Contact Us" }).click();
   await expect(page).toHaveURL(/\/connect\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hello there");
   expect(await video.evaluate((v: HTMLVideoElement) => v.dataset.probe)).toBe("same-element");
   await expect(page.locator(".foot-line")).toContainText("our story");
 });
 
+test("the reel's button pauses and plays it (WCAG 2.2.2)", async ({ page }) => {
+  await open(page, "/connect/");
+  const video = page.locator(".reel video");
+  const pause = page.getByRole("button", { name: "Pause the video" });
+  await expect(pause).toBeVisible();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+  await pause.click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await page.getByRole("button", { name: "Play the video" }).click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+});
+
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
-  test("the reel shows its still frame instead of playing", async ({ page }) => {
+  test("the reel waits, paused on its poster, until the visitor presses play", async ({ page }) => {
     for (const path of PAGES) {
       await open(page, path);
+      const video = page.locator(".reel video");
+      await expect(page.getByRole("button", { name: "Play the video" })).toBeVisible();
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+      expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(0);
+    }
+    await page.getByRole("button", { name: "Play the video" }).click();
+    await expect
+      .poll(() => page.locator(".reel video").evaluate((v: HTMLVideoElement) => v.paused))
+      .toBe(false);
+  });
+
+  test.describe("without scripts", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the still replaces the video", async ({ page }) => {
+      await page.goto("/connect/");
       await expect(page.locator(".reel video")).toBeHidden();
       await expect(page.locator(".reel .reel-still")).toBeVisible();
-      // Paused too, so it doesn't play (and download) out of sight.
-      await expect
-        .poll(() => page.locator(".reel video").evaluate((v: HTMLVideoElement) => v.paused))
-        .toBe(true);
-    }
+    });
   });
 });
