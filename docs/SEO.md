@@ -12,10 +12,10 @@ files).
 
 | What | Where | Why |
 |---|---|---|
-| Page title: "HARU Cookies \| Home-baked cookies in Sri Lanka" | `metadata` in `web/app/page.tsx` (each page sets its own) | The blue headline in Google results and the browser tab |
-| Description: "Freshly baked cookies, irresistible flavours, and something sweet worth sharing." | `metadata.description` (written as `<meta name="description">`) | The grey text under the headline (Google may rewrite it per search) |
+| Page title: "Haru Cookies \| Premium Cookies in Colombo, Sri Lanka" (2026-11-05, the owner's wording) | `metadata` in `web/app/page.tsx` (each page sets its own) | The blue headline in Google results and the browser tab |
+| Description: "Premium home-baked cookies in Colombo, Sri Lanka: classic chocolate chip, …" (the page's lede stays the visible tagline) | `META_DESCRIPTION` in `web/app/page.tsx` (written as `<meta name="description">`) | The grey text under the headline (Google may rewrite it per search) |
 | Share preview: same title and description, plus a 1200×630 image | `og:*` and `twitter:card` tags (shared ones in `web/app/layout.tsx`), `web/public/images/og.jpg` | What WhatsApp, Facebook and others show when the link is shared |
-| Business data: `Bakery` with name, logo, images, Sri Lanka, LKR and the three flavours | `<script type="application/ld+json">` in `web/app/page.tsx` | Lets Google understand the business and its products |
+| Business data: `Bakery` with name and alternate names (Haru, HARU), logo, images, Colombo and Sri Lanka, LKR, the Instagram and Facebook pages (`sameAs`) and the three flavours | `<script type="application/ld+json">` in `web/app/page.tsx` | Lets Google understand the business and its products |
 | One address: `www` and `http` redirect to `https://harucookies.com/`, plus a canonical tag | `deploy/haru.caddy`, `<link rel="canonical">` (`alternates.canonical` in each page's `metadata`) | Google counts one site, not four |
 | `robots.txt` (everything allowed) and `sitemap.xml` (the home page and /connect/) | `web/public/robots.txt`, `web/public/sitemap.xml` | Tells Google it may index the site and where the pages are |
 | Fast, mobile-friendly page | Prerendered HTML that works without JavaScript, WebP images of 60–170 KB with sizes set and lazy-loaded below the fold, a 2.2 MB reel with a small poster, fonts self-hosted | Speed and mobile use are ranking factors |
@@ -29,9 +29,9 @@ files).
 - **Google Search Console:** a Domain property `harucookies.com`, verified by a
   `google-site-verification=…` TXT record in Cloudflare DNS (**don't delete it**, or the
   verification is lost), with the sitemap `https://harucookies.com/sitemap.xml` submitted (a
-  Domain property needs the full address). Set up on the move (§5).
+  Domain property needs the full address). Set up on the move (§6).
 - **Google Business Profile:** "HARU Cookies", category Bakery, a service-area business (no
-  address shown), website `https://harucookies.com` (§5). The verification video was submitted
+  address shown), website `https://harucookies.com` (§6). The verification video was submitted
   on 2026-10-19 and is waiting for Google's review.
 
 Both are in the owner's Google account. To hand them to someone else or to a business account
@@ -40,7 +40,7 @@ later, add that account as an owner in each tool, then remove the old one.
 ## 2. Checking progress
 
 - **Is the site on Google?** Search `site:harucookies.com`. Expected within a few days to a few
-  weeks of the move (§5).
+  weeks of the move (§6).
 - **Search Console:** *URL inspection* (paste `https://harucookies.com/`) should change
   from "URL is unknown to Google" to "URL is on Google". *Sitemaps* should show **Success**.
   *Performance* shows searches and clicks once there's traffic.
@@ -63,7 +63,20 @@ later, add that account as an owner in each tool, then remove the old one.
 - **Every change goes live** by pushing to `master` (`docs/DEPLOYMENT.md`, "Updating HARU
   later").
 
-## 4. Next steps
+## 4. Search targets (set 2026-11-05)
+
+The owner's goals, with what is realistic. Code can make the site eligible; rankings come from
+Google Business Profile, reviews, links and time, and differ by searcher location.
+
+| Search | Goal | Realistic? |
+|---|---|---|
+| Haru Cookies | 1 | Yes, already there |
+| Haru | top 3 | Hard: "Haru" is shared by many brands and restaurants worldwide. Most likely in Sri Lanka once the Business Profile, Instagram and Facebook all link here |
+| Cookies Sri Lanka, Cookies Colombo | 1 | Possible in months, mainly in the map pack, through the verified Business Profile and reviews. Competes with established bakeries and delivery apps |
+| Cookies, Home baked cookies | top 3–5 | Unlikely: "cookies" mostly returns web-browser cookies; "home baked cookies" mostly recipes |
+| Chocolate chip cookies | top 3–5 | Very unlikely: recipe sites dominate worldwide |
+
+## 5. Next steps
 
 1. **After the Business Profile is verified:** add the logo, a short description, opening hours
   and real photos. Business Profile photos must show the real business, not AI images. Then add
@@ -81,7 +94,7 @@ later, add that account as an owner in each tool, then remove the old one.
   Cloudflare Email Routing or a mail provider. This is a DNS change only: keep the Search Console
   TXT record.
 
-## 5. Moving to harucookies.com (2026-10-20, ARCH D-51, D-52)
+## 6. Moving to harucookies.com (2026-10-20, ARCH D-51, D-52)
 
 The site moved to `harucookies.com` so that the address matches the brand. It starts fresh on
 Google: the earlier domain is managed separately (ARCH D-52) and doesn't redirect here. Server

@@ -106,6 +106,7 @@ test("the home page has no contact links (D-50), and its JSON-LD parses with rea
   request,
 }) => {
   await open(page, "/");
+  await expect(page).toHaveTitle("Haru Cookies | Premium Cookies in Colombo, Sri Lanka");
   for (const href of await page
     .locator("[href]")
     .evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))) {

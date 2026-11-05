@@ -7,16 +7,20 @@ import { SHARED_OPEN_GRAPH } from "@/lib/seo";
 // reel in place of the arched photo (D-59). Still no ordering, prices or forms.
 const DESCRIPTION =
   "Freshly baked cookies, irresistible flavours, and something sweet worth sharing.";
+// What Google shows under the title: the searches HARU wants to be found for (docs/SEO.md).
+const TITLE = "Haru Cookies | Premium Cookies in Colombo, Sri Lanka";
+const META_DESCRIPTION =
+  "Premium home-baked cookies in Colombo, Sri Lanka: classic chocolate chip, Choco Overload and Coffee Crunch, baked in small batches and packed in gift boxes and tins.";
 
 export const metadata: Metadata = {
-  title: "HARU Cookies | Home-baked cookies in Sri Lanka",
-  description: DESCRIPTION,
+  title: TITLE,
+  description: META_DESCRIPTION,
   alternates: { canonical: "/" },
   robots: { index: true, follow: true, "max-image-preview": "large" },
   openGraph: {
     ...SHARED_OPEN_GRAPH,
-    title: "HARU Cookies | Home-baked cookies in Sri Lanka",
-    description: DESCRIPTION,
+    title: TITLE,
+    description: META_DESCRIPTION,
     url: "/",
   },
 };
@@ -27,7 +31,7 @@ const FLAVOURS = [
     alt: "A stack of golden chocolate chip cookies, the top one broken to show a soft centre",
     tag: "No. 01 · The classic",
     name: "Classic Choco Chip",
-    text: "Golden edges, a soft middle and plenty of chocolate.",
+    text: "Our chocolate chip cookie: golden edges, a soft middle and plenty of chocolate.",
   },
   {
     img: "/images/3-flavour2.webp",
@@ -79,6 +83,7 @@ const JSON_LD = {
   "@type": "Bakery",
   "@id": "https://harucookies.com/#bakery",
   name: "HARU Cookies",
+  alternateName: ["Haru Cookies", "HARU", "Haru"],
   url: "https://harucookies.com/",
   logo: "https://harucookies.com/brand/logo.webp",
   image: [
@@ -86,11 +91,15 @@ const JSON_LD = {
     "https://harucookies.com/images/2-chocochip.webp",
   ],
   description:
-    "Soft, chewy, small-batch cookies, home-baked in Sri Lanka and packed in gift boxes and tins.",
+    "Premium soft, chewy, small-batch cookies, home-baked in Colombo, Sri Lanka, and packed in gift boxes and tins.",
   servesCuisine: "Cookies",
   currenciesAccepted: "LKR",
-  address: { "@type": "PostalAddress", addressCountry: "LK" },
-  areaServed: { "@type": "Country", name: "Sri Lanka" },
+  address: { "@type": "PostalAddress", addressLocality: "Colombo", addressCountry: "LK" },
+  areaServed: [
+    { "@type": "City", name: "Colombo" },
+    { "@type": "Country", name: "Sri Lanka" },
+  ],
+  sameAs: ["https://www.instagram.com/harucookies.co/", "https://www.facebook.com/harucookies.co"],
   hasMenu: {
     "@type": "Menu",
     name: "HARU Cookies flavours",
@@ -123,7 +132,7 @@ export default function HomePage() {
             <p className="lede">{DESCRIPTION}</p>
           </header>
           <p className="soon">
-            <span className="dot" aria-hidden="true"></span>Opening soon in Sri Lanka
+            <span className="dot" aria-hidden="true"></span>Opening soon in Colombo, Sri Lanka
           </p>
           <nav className="actions" aria-label="On this page">
             <a className="btn btn-primary" href="#flavours">
