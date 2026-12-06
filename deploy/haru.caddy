@@ -1,20 +1,18 @@
-# HARU sites for Caddy (M12, ARCH D-50 and D-51, docs/DEPLOYMENT.md). Installed as
+# HARU sites for Caddy (ARCH D-50 and D-51, docs/DEPLOYMENT.md). Installed as
 # /etc/caddy/haru.caddy and pulled into /etc/caddy/Caddyfile with one line: import /etc/caddy/haru.caddy
 # Caddy gets and renews the HTTPS certificates itself. HSTS is added here because only this
 # layer knows the sites are HTTPS.
 
-# Public site (a Next.js static export, docker-compose.prod.yml service `site`, ARCH D-59). Only
-# its own files: its scripts (inline ones too, which carry Next's prerendered page data), styles,
-# self-hosted fonts, images and the reel, and fetches of its own page data when moving between
-# pages. Still no forms or cookies.
+# Public site (apps/web, docker-compose.prod.yml service `site`). The app sends its own security
+# headers (CSP etc., apps/web/src/lib/security-headers.ts); HSTS is added here because only this
+# layer knows the site is HTTPS.
 harucookies.com {
+	# Order and contact forms are small; anything much larger is refused before the app.
+	request_body {
+		max_size 1MB
+	}
 	header {
 		Strict-Transport-Security "max-age=31536000"
-		Content-Security-Policy "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
 		-Server
 	}
 	encode zstd gzip

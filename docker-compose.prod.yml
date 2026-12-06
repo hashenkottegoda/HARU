@@ -1,17 +1,21 @@
-# HARU Admin in production (M12, docs/DEPLOYMENT.md). Run from the repo folder on the server:
+# HARU in production (docs/DEPLOYMENT.md): the admin (app), the public site (site) and their one
+# Postgres (db). Run from the repo folder on the server (scripts/deploy.sh does this):
 #   docker compose -f docker-compose.prod.yml up -d
 # Reads POSTGRES_PASSWORD, BETTER_AUTH_SECRET and BETTER_AUTH_URL from .env (never committed).
-# Nothing here is reachable from the internet: the app listens on 127.0.0.1:3000 for Caddy,
-# and the database has no published port at all.
+# Nothing here is reachable from the internet: the admin listens on 127.0.0.1:3000 and the site
+# on 127.0.0.1:3001 for Caddy, and the database has no published port at all.
 name: haru-prod
 
 x-app: &app
-  build: .
+  build:
+    context: .
+    dockerfile: apps/admin/Dockerfile
   image: haru-admin:latest
   env_file: .env
   environment:
     NODE_ENV: production
     DATABASE_URL: postgresql://haru:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/haru
+    # Relative to the repo root (/app in the image).
     IMAGE_STORAGE_DIR: storage/cookie-images
   volumes:
     # Cookie type images live on the host (repo folder storage/), so scripts/backup.sh can copy
@@ -34,10 +38,10 @@ services:
       timeout: 3s
       retries: 30
 
-  # Applies pending migrations, then exits. The app starts only after it succeeds.
+  # Applies pending migrations (packages/db), then exits. Both apps start only after it succeeds.
   migrate:
     <<: *app
-    command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+    command: ["pnpm", "--filter", "@haru/db", "run", "migrate:deploy"]
     restart: "no"
     depends_on:
       db:
@@ -64,17 +68,37 @@ services:
       retries: 3
       start_period: 20s
 
-  # Public site (harucookies.com, ARCH D-59): the Next.js static export in web/, built into an
-  # nginx image (web/Dockerfile) and served on 127.0.0.1:3001 for Caddy. scripts/deploy.sh
-  # rebuilds it on every update.
+  # Public site (harucookies.com): apps/web, a Next.js server like the admin, on 127.0.0.1:3001
+  # for Caddy. It reads the same database and the cookie type images (read-only).
   site:
-    build: ./web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
     image: haru-site:latest
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3001:80"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://haru:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/haru
+      IMAGE_STORAGE_DIR: storage/cookie-images
     volumes:
-      - ./deploy/site.nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./storage:/app/storage:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
 volumes:
   haru-prod-pgdata:

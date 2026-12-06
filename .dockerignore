@@ -1,16 +1,19 @@
-# Never in the image: secrets, data, local builds and test output.
+# The build context is the repo root (both apps need packages/). Never in an image: secrets,
+# data, local builds and test output.
 .env*
 !.env.example
 .git
-node_modules
-.next
+**/node_modules
+**/.next
+**/coverage
+**/playwright-report
+**/test-results
+**/blob-report
+**/*.tsbuildinfo
+**/.auth
+packages/db/src/generated
 storage
 backups
-coverage
-playwright-report
-test-results
-blob-report
-tests/e2e/.auth
-src/generated
-*.tsbuildinfo
-web
+docs
+.claude
+.github

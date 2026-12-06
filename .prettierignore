@@ -5,8 +5,8 @@ out/
 coverage/
 playwright-report/
 test-results/
-src/generated/
-prisma/migrations/
-public/
-AGENTS.md
+packages/db/src/generated/
+packages/db/prisma/migrations/
+apps/*/public/
+**/AGENTS.md
 *.md

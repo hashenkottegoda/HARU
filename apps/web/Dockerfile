@@ -1,0 +1,34 @@
+# HARU Cookies public site (harucookies.com, docs/DEPLOYMENT.md). Built on the server from the
+# repo root:
+#   docker compose -f docker-compose.prod.yml build site
+# The build context is the repo root, because the site needs the shared packages (packages/).
+# Runs `next start` like the admin: prerendered pages are served as files, and pages that read
+# the database render on request.
+FROM node:22.20.0-bookworm-slim
+
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && mkdir /app && chown node:node /app
+USER node
+WORKDIR /app
+
+# Dependencies first, so a code change doesn't reinstall them. Only the site and the packages it
+# uses are installed. @haru/db's `postinstall` generates the Prisma client, which needs the schema.
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --chown=node:node apps/web/package.json apps/web/
+COPY --chown=node:node packages/domain/package.json packages/domain/
+COPY --chown=node:node packages/db/package.json packages/db/prisma.config.ts packages/db/
+COPY --chown=node:node packages/db/prisma packages/db/prisma
+RUN pnpm install --frozen-lockfile --filter "@haru/web..."
+
+COPY --chown=node:node tsconfig.base.json ./
+COPY --chown=node:node packages packages
+COPY --chown=node:node apps/web apps/web
+# The build never connects to the database: pages that read it render on request.
+RUN pnpm --filter @haru/web build
+
+ENV NODE_ENV=production
+WORKDIR /app/apps/web
+EXPOSE 3000
+# Listens on all interfaces inside the container; Compose publishes it on 127.0.0.1 only.
+CMD ["pnpm", "exec", "next", "start", "-H", "0.0.0.0", "-p", "3000"]

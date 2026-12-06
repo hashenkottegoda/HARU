@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds and (re)starts HARU Admin on the server (M12, docs/DEPLOYMENT.md).
+# Builds and (re)starts HARU (the admin and the public site) on the server (docs/DEPLOYMENT.md).
 #
 #   bash scripts/deploy.sh            # first start, or after `git pull`
 #
-# Takes a backup first when HARU is already running, builds the image, applies migrations
-# (the `migrate` service) and starts the app, then waits until it answers. The other sites on
+# Takes a backup first when HARU is already running, builds both images, applies migrations
+# (the `migrate` service) and starts both apps, then waits until both answer. The other sites on
 # the server are not touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,13 +33,14 @@ echo "Applying database migrations and starting…"
 "${compose[@]}" up -d --remove-orphans
 
 for _ in $(seq 1 60); do
-  if curl -fsS -o /dev/null http://127.0.0.1:3000/login 2>/dev/null; then
-    echo "✔ HARU Admin is running."
+  if curl -fsS -o /dev/null http://127.0.0.1:3000/login 2>/dev/null &&
+    curl -fsS -o /dev/null http://127.0.0.1:3001/ 2>/dev/null; then
+    echo "✔ HARU Admin and the public site are running."
     "${compose[@]}" ps
     exit 0
   fi
   sleep 2
 done
-echo "✘ HARU didn't answer within 2 minutes. Recent app logs:" >&2
-"${compose[@]}" logs --tail 60 migrate app >&2
+echo "✘ HARU didn't answer within 2 minutes. Recent logs:" >&2
+"${compose[@]}" logs --tail 60 migrate app site >&2
 exit 1

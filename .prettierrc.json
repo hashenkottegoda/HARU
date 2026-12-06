@@ -1,5 +1,14 @@
 {
   "printWidth": 100,
   "plugins": ["prettier-plugin-tailwindcss"],
-  "tailwindStylesheet": "./src/app/globals.css"
+  "overrides": [
+    {
+      "files": "apps/admin/**",
+      "options": { "tailwindStylesheet": "./apps/admin/src/app/globals.css" }
+    },
+    {
+      "files": "apps/web/**",
+      "options": { "tailwindStylesheet": "./apps/web/src/app/globals.css" }
+    }
+  ]
 }

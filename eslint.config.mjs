@@ -3,7 +3,12 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import tseslint from "typescript-eslint";
 
-// Literal colours. Colours come from the tokens in src/app/globals.css only (ARCHITECTURE §7.2).
+// One ESLint config for the whole monorepo (docs/STRUCTURE_AND_STACK.md). The same rules apply to
+// both apps: colours only from tokens, Prisma only in queries/service files, raw SQL only as a
+// tagged template, no number maths in *.calc.ts.
+
+// Literal colours. Colours come from the tokens in each app's src/app/globals.css only
+// (ARCHITECTURE §7.2).
 const HEX = "/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b/";
 // Arbitrary Tailwind colour values: bg-[color:…], text-[rgb(…)], etc.
 const ARBITRARY_COLOUR = "/\\[(?:color:|rgba?\\(|hsla?\\(|oklch\\(|oklab\\(|hwb\\()/";
@@ -45,12 +50,14 @@ const colourRules = [
 // Prisma is used only in queries.ts / service.ts and a few infrastructure folders (CLAUDE.md).
 // lib/auth/auth.ts is allowed by name (Better Auth's adapter needs the client), not the folder.
 const prismaMessage =
-  "Prisma is only used in features/*/queries.ts, features/*/service.ts, lib/db.ts, lib/auth/auth.ts, prisma/, scripts/ and tests/.";
-const PRISMA_MODULE = "/(?:^@prisma\\/|generated\\/prisma|(?:^@\\/|\\/)lib\\/db$|^\\.\\.?\\/db$)/";
+  "Prisma is only used in features/*/queries.ts, features/*/service.ts, lib/db.ts, lib/auth/auth.ts, packages/db, scripts/ and tests/.";
+const PRISMA_MODULE =
+  "/(?:^@prisma\\/|^@haru\\/db$|generated\\/prisma|(?:^@\\/|\\/)lib\\/db$|^\\.\\.?\\/db$)/";
 const prismaImports = {
   patterns: [
     {
       group: [
+        "@haru/db",
         "@prisma/*",
         "**/generated/prisma",
         "**/generated/prisma/*",
@@ -93,11 +100,15 @@ export default defineConfig([
     "playwright-report/**",
     "test-results/**",
     "next-env.d.ts",
-    "src/generated/**",
-    "web/.next/**",
-    "web/out/**",
-    "web/next-env.d.ts",
+    "**/.next/**",
+    "**/next-env.d.ts",
+    "**/coverage/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "packages/db/src/generated/**",
   ]),
+  // Next's own rules need to know where each app lives.
+  { settings: { next: { rootDir: ["apps/*/"] } } },
   {
     rules: {
       "no-restricted-properties": [
@@ -118,14 +129,14 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["apps/*/src/**/*.{ts,tsx}"],
     // brand.ts holds the two colours that metadata needs outside CSS.
     ignores: [
-      "src/lib/brand.ts",
-      "src/features/*/queries.ts",
-      "src/features/*/service.ts",
-      "src/lib/db.ts",
-      "src/lib/auth/auth.ts",
+      "apps/*/src/lib/brand.ts",
+      "apps/*/src/features/*/queries.ts",
+      "apps/*/src/features/*/service.ts",
+      "apps/*/src/lib/db.ts",
+      "apps/admin/src/lib/auth/auth.ts",
     ],
     rules: {
       "no-restricted-imports": ["error", prismaImports],
@@ -134,13 +145,14 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/**/*.calc.ts"],
+    files: ["apps/*/src/**/*.calc.ts", "packages/domain/src/**/*.ts"],
+    ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
-        { name: "parseFloat", message: "Use Decimal (lib/decimal) for domain maths." },
-        { name: "parseInt", message: "Use Decimal (lib/decimal) for domain maths." },
-        { name: "Number", message: "Use Decimal (lib/decimal) for domain maths." },
+        { name: "parseFloat", message: "Use Decimal (@haru/domain/decimal) for domain maths." },
+        { name: "parseInt", message: "Use Decimal (@haru/domain/decimal) for domain maths." },
+        { name: "Number", message: "Use Decimal (@haru/domain/decimal) for domain maths." },
       ],
     },
   },

@@ -1,0 +1,37 @@
+{
+  "name": "@haru/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The public HARU Cookies site (harucookies.com).",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 4321",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 4321",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@haru/db": "workspace:*",
+    "@haru/domain": "workspace:*",
+    "dotenv": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "server-only": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/turbopack": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
