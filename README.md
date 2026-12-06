@@ -1,16 +1,20 @@
 <p align="center">
-  <img src="public/brand/logo.png" alt="HARU Cookies" width="160">
+  <img src="apps/admin/public/brand/logo.png" alt="HARU Cookies" width="160">
 </p>
 
-<h1 align="center">HARU Admin</h1>
+<h1 align="center">HARU</h1>
 
 <p align="center"><i>The back office of a tiny cookie empire. 🍪</i></p>
 
-HARU Cookies is a home-baked cookie business in Sri Lanka. This repo is its private admin
-app: it knows what's in the pantry, what every recipe costs, and exactly how much butter
-went into last Tuesday's choco chips. It's live at **https://admin.harucookies.com**, and the
-public "coming soon" site lives at **https://harucookies.com** (a small Next.js app in `web/`,
-exported as static files).
+HARU Cookies is a home-baked cookie business in Sri Lanka. This repo holds its two web apps:
+
+- **The admin** (`apps/admin`, live at **https://admin.harucookies.com**): the private back
+  office. It knows what's in the pantry, what every recipe costs, and exactly how much butter
+  went into last Tuesday's choco chips.
+- **The public site** (`apps/web`, live at **https://harucookies.com**): where customers meet
+  the cookies. Ordering and payments are being built here.
+
+**Building the public site? Start with [`docs/STRUCTURE_AND_STACK.md`](docs/STRUCTURE_AND_STACK.md).**
 
 ## What it does
 
@@ -22,8 +26,7 @@ exported as static files).
 | 🔥 **Baking sessions** | Plan a bake, confirm it, and the stock comes off in one safe transaction. Oven time is costed at Rs. 150/hour and shared by dough weight. |
 | 📊 **Dashboard & reports** | Low-stock alerts, stock value, cost per cookie by type, and 8 read-only reports with date ranges, all in LKR (`Rs. 1,234.50`). |
 
-Out of scope for now: storefront, ordering, payments and accounting. The cookies sell
-themselves (for now).
+Coming next, on the public site: ordering and payments. Accounting stays out of scope.
 
 ## Kitchen rules
 
@@ -32,7 +35,7 @@ The non-negotiables, in short (the full list and exact formulas: `CLAUDE.md` and
 
 - Money and quantities are `Decimal`, never JavaScript `number`. Rounding happens only when
   saving and when showing.
-- Stock never goes negative and only moves through `features/inventory/service.ts`.
+- Stock never goes negative and only moves through `apps/admin/src/features/inventory/service.ts`.
 - Confirming a bake is idempotent: clicking twice doesn't bake twice.
 - Every action checks you're an admin on the server. There's no public sign-up.
 
@@ -40,7 +43,8 @@ The non-negotiables, in short (the full list and exact formulas: `CLAUDE.md` and
 
 Next.js 16 (App Router) · React 19 · TypeScript (strict) · PostgreSQL 16 · Prisma 7 ·
 Better Auth · Tailwind CSS 4 + shadcn/ui · Zod · React Hook Form · decimal.js · Vitest ·
-Playwright + axe · pnpm · Docker.
+Playwright + axe · pnpm workspaces · Docker. Same versions in both apps (the catalog in
+`pnpm-workspace.yaml`). The full stack and the reasons: `docs/STRUCTURE_AND_STACK.md`.
 
 ## Quick start
 
@@ -49,50 +53,51 @@ You need Node 22 (`>=22.12`), pnpm 11 and Docker.
 ```bash
 cp .env.example .env              # then set BETTER_AUTH_SECRET: openssl rand -base64 32
 pnpm install
-pnpm site:install                  # the public site's own dependencies (web/)
 pnpm db:up                        # Postgres in Docker (haru + haru_test)
 pnpm db:migrate && pnpm db:seed   # schema + sample pantry
 pnpm admin:create                 # your login (password isn't echoed)
-pnpm dev                          # http://localhost:3000
+pnpm dev                          # admin at http://localhost:3000
+pnpm web:dev                      # public site at http://127.0.0.1:4321
 ```
 
 ## Everyday commands
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Start the dev server |
+| `pnpm dev` / `pnpm web:dev` | Start the admin / public site dev server |
 | `pnpm test` | Unit tests for the pure maths, with coverage |
 | `pnpm test:integration` | Tests against the `haru_test` database |
-| `pnpm test:e2e` | Playwright at 4 screen widths, with accessibility checks |
-| `pnpm verify` | Format, lint, types, unit + integration tests, build and the public site's export. Run it before you call anything done |
+| `pnpm test:e2e` / `pnpm test:e2e:web` | Playwright at 4 screen widths, with accessibility checks (admin / public site) |
+| `pnpm verify` | Format, lint, types, unit + integration tests and both builds. Run it before you call anything done |
 | `pnpm health` | Check env, database and pending migrations |
 | `pnpm backup` / `pnpm restore <folder>` | Database + cookie images, out and back in |
-| `pnpm site:install` / `site:dev` / `site:build` | The public site in `web/`: install, dev server on port 4321, static export |
-| `pnpm test:site` | Playwright against the built public site |
+| `pnpm db:migrate --name <change>` | Change the database schema (`packages/db`) |
 
 The full list is in `CLAUDE.md`.
 
 ## Where things live
 
 ```
-src/features/<feature>/   inventory, recipes, calculator, baking, reports, settings, auth
-  *.calc.ts               pure maths, golden-example tests
-  schemas.ts              Zod, shared by forms and server
-  queries.ts, service.ts  the only code that talks to Prisma
-  actions.ts              Server Actions: admin check → validate → service
-  components/             UI only
-prisma/                   schema, migrations, seed
-web/                      the public site: its own small Next.js app, exported as static files
-deploy/                   Caddy, nginx and the Gmail auto-reply script
-scripts/                  deploy, backup, restore, health, smoke tests
-docs/                     the plan, the architecture and the runbooks
+apps/admin/               the admin (Next.js)
+apps/web/                 the public site (Next.js)
+  src/features/<feature>/ the same layers in both apps:
+    *.calc.ts             pure logic, unit tested
+    schemas.ts            Zod, shared by forms and server
+    queries.ts, service.ts  the only code that talks to the database
+    actions.ts            Server Actions: (admin check →) validate → service
+    components/           UI only
+packages/db/              the one database schema, migrations and Prisma client
+packages/domain/          Decimal maths, LKR money, ActionResult (shared)
+deploy/                   Caddy and the Gmail auto-reply script
+scripts/                  deploy, backup, restore, smoke tests
+docs/                     structure and stack, the admin's architecture, the runbooks
 ```
 
 ## Shipping it
 
-Every push to `master` runs `pnpm verify` on GitHub and, only if that passes, deploys to the
-server over SSH (`.github/workflows/deploy.yml`). The app and its database run in Docker
-behind Caddy on a small OVH VPS.
+Every push to `master` runs `pnpm verify` on GitHub and, only if that passes, deploys both
+apps to the server over SSH (`.github/workflows/deploy.yml`). The two apps and their database
+run in Docker behind Caddy on a small OVH VPS.
 
 Customers who email `orders@harucookies.com` get a friendly "we got your message" reply
 from a free Gmail Apps Script (`deploy/gmail-auto-reply.gs`).
@@ -101,9 +106,8 @@ from a free Gmail Apps Script (`deploy/gmail-auto-reply.gs`).
 
 | Doc | For |
 |---|---|
-| `HARU_Admin_System_Plan.md` | The business requirements (the boss of all docs) |
-| `docs/ARCHITECTURE.md` | Data model, formulas, UI tokens, security, decision log |
-| `docs/IMPLEMENTATION_PLAN.md` | Milestones and what's next |
+| `docs/STRUCTURE_AND_STACK.md` | Start here: the repo layout, the tech stack and the rules for the public site |
+| `docs/ARCHITECTURE.md` | The admin: business rules, data model, formulas, UI tokens, security, decision log |
 | `docs/DEPLOYMENT.md` | Server setup, updates, domains and the email auto-reply |
 | `docs/OPERATIONS.md` | Backups, restores and routine care |
 | `docs/SEO.md` | Getting the public page found on Google |

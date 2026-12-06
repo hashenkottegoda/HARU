@@ -3,25 +3,25 @@
 How the public site at **https://harucookies.com** is set up to be found on Google, what
 the owner set up in Google's tools, how to check progress, and what to do next. Hosting and
 deployment: `docs/DEPLOYMENT.md`. Why the site exists and how it's kept apart from the admin:
-ARCH D-50 and D-59 (since 2026-11-03 it's a small Next.js app in `web/`, exported as static
-files).
+ARCH D-50, D-59 and D-62 (it's the Next.js app in `apps/web/`; pages without data are prerendered
+at build time).
 
 ## 1. What's in place
 
-### On the website (`web/`)
+### On the website (`apps/web/`)
 
 | What | Where | Why |
 |---|---|---|
-| Page title: "Haru Cookies \| Premium Cookies in Colombo, Sri Lanka" (2026-11-05, the owner's wording) | `metadata` in `web/app/page.tsx` (each page sets its own) | The blue headline in Google results and the browser tab |
-| Description: "Premium home-baked cookies in Colombo, Sri Lanka: classic chocolate chip, …" (the page's lede stays the visible tagline) | `META_DESCRIPTION` in `web/app/page.tsx` (written as `<meta name="description">`) | The grey text under the headline (Google may rewrite it per search) |
-| Share preview: same title and description, plus a 1200×630 image | `og:*` and `twitter:card` tags (shared ones in `web/app/layout.tsx`), `web/public/images/og.jpg` | What WhatsApp, Facebook and others show when the link is shared |
-| Business data: `Bakery` with name and alternate names (Haru, HARU), logo, images, Colombo and Sri Lanka, LKR, the Instagram and Facebook pages (`sameAs`) and the three flavours | `<script type="application/ld+json">` in `web/app/page.tsx` | Lets Google understand the business and its products |
+| Page title: "Haru Cookies \| Premium Cookies in Colombo, Sri Lanka" (2026-11-05, the owner's wording) | `metadata` in `apps/web/src/app/page.tsx` (each page sets its own) | The blue headline in Google results and the browser tab |
+| Description: "Premium home-baked cookies in Colombo, Sri Lanka: classic chocolate chip, …" (the page's lede stays the visible tagline) | `META_DESCRIPTION` in `apps/web/src/app/page.tsx` (written as `<meta name="description">`) | The grey text under the headline (Google may rewrite it per search) |
+| Share preview: same title and description, plus a 1200×630 image | `og:*` and `twitter:card` tags (shared ones in `apps/web/src/app/layout.tsx`), `apps/web/public/images/og.jpg` | What WhatsApp, Facebook and others show when the link is shared |
+| Business data: `Bakery` with name and alternate names (Haru, HARU), logo, images, Colombo and Sri Lanka, LKR, the Instagram and Facebook pages (`sameAs`) and the three flavours | `<script type="application/ld+json">` in `apps/web/src/app/page.tsx` | Lets Google understand the business and its products |
 | One address: `www` and `http` redirect to `https://harucookies.com/`, plus a canonical tag | `deploy/haru.caddy`, `<link rel="canonical">` (`alternates.canonical` in each page's `metadata`) | Google counts one site, not four |
-| `robots.txt` (everything allowed) and `sitemap.xml` (the home page and /connect/) | `web/public/robots.txt`, `web/public/sitemap.xml` | Tells Google it may index the site and where the pages are |
+| `robots.txt` (everything allowed) and `sitemap.xml` (the home page and /connect/) | `apps/web/public/robots.txt`, `apps/web/public/sitemap.xml` | Tells Google it may index the site and where the pages are |
 | Fast, mobile-friendly page | Prerendered HTML that works without JavaScript, WebP images of 60–170 KB with sizes set and lazy-loaded below the fold, a 2.2 MB reel with a small poster, fonts self-hosted | Speed and mobile use are ranking factors |
-| Alt text on every image, one `h1`, sections with `h2`/`h3` | `web/app/page.tsx` | Accessibility, and Google reads it as content |
-| A thank-you page for the card's QR code, with social and contact links (ARCH D-58) | `web/app/connect/page.tsx`, in the sitemap | Customers who scan the card can follow and message HARU in one tap |
-| A real 404 page marked `noindex` | `web/app/not-found.tsx` (exported as `404.html`) | Broken links land somewhere useful and aren't indexed |
+| Alt text on every image, one `h1`, sections with `h2`/`h3` | `apps/web/src/app/page.tsx` | Accessibility, and Google reads it as content |
+| A thank-you page for the card's QR code, with social and contact links (ARCH D-58) | `apps/web/src/app/connect/page.tsx`, in the sitemap | Customers who scan the card can follow and message HARU in one tap |
+| A real 404 page marked `noindex` | `apps/web/src/app/not-found.tsx` | Broken links land somewhere useful and aren't indexed |
 | Admin hidden from Google | The app's `noindex` plus `X-Robots-Tag: noindex, nofollow` on `admin.harucookies.com` | Business data must never appear in search |
 
 ### In Google's tools (owner)
@@ -51,15 +51,15 @@ later, add that account as an owner in each tool, then remove the old one.
 
 ## 3. When the site changes
 
-- **New or changed page text:** update `<lastmod>` in `web/public/sitemap.xml` to the date of the
+- **New or changed page text:** update `<lastmod>` in `apps/web/public/sitemap.xml` to the date of the
   change.
-- **New page:** a folder in `web/app/` with a `page.tsx` whose `metadata` sets its own title,
-  description and `alternates.canonical`; add it to `web/public/sitemap.xml`, and then use *URL inspection → Request indexing* in Search Console.
-- **New or renamed flavour:** change the card in `web/app/page.tsx` and the matching `MenuItem`
+- **New page:** a folder in `apps/web/src/app/` with a `page.tsx` whose `metadata` sets its own title,
+  description and `alternates.canonical`; add it to `apps/web/public/sitemap.xml`, and then use *URL inspection → Request indexing* in Search Console.
+- **New or renamed flavour:** change the card in `apps/web/src/app/page.tsx` and the matching `MenuItem`
   in the business data on the same page.
-- **New photos:** keep the same file names in `web/public/images/`. Keep WebP, about 1000 px wide at
+- **New photos:** keep the same file names in `apps/web/public/images/`. Keep WebP, about 1000 px wide at
   most, with alt text that describes the photo. If the share photo should change, regenerate
-  `web/public/images/og.jpg` (1200×630).
+  `apps/web/public/images/og.jpg` (1200×630).
 - **Every change goes live** by pushing to `master` (`docs/DEPLOYMENT.md`, "Updating HARU
   later").
 

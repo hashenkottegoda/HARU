@@ -1,29 +1,30 @@
-# HARU Admin: Deployment (OVH VPS)
+# HARU: Deployment (OVH VPS)
 
 Step-by-step setup of HARU Admin at **https://admin.harucookies.com** on the OVH VPS that
-already runs `lecturenoteai.space` (M12). Every step is a block to copy into the server's
+already runs `lecturenoteai.space`, plus the public site at **https://harucookies.com**. Every step is a block to copy into the server's
 terminal; each ends with a check. Don't skip ahead: if a check fails, stop and ask.
 
 How it fits on the server:
 
 ```
 Internet ── 80/443 ── Caddy ─┬─ lecturenoteai.space         → 127.0.0.1:8000 (lecture app, unchanged)
-                             ├─ harucookies.com             → 127.0.0.1:3001 (public site, nginx container)
+                             ├─ harucookies.com             → 127.0.0.1:3001 (public site container, apps/web)
                              ├─ www.harucookies.com         → redirect to harucookies.com
-                             └─ admin.harucookies.com       → 127.0.0.1:3000 (HARU app container)
+                             └─ admin.harucookies.com       → 127.0.0.1:3000 (admin container, apps/admin)
                                                                 └─ PostgreSQL 16 container (no port)
 ```
 
-- The public site is the repo's `web/` folder: a small Next.js app built as a static export
-  (plain files, no server process, no database, no forms or cookies; ARCH D-50, D-58, D-59).
-  `web/Dockerfile` builds the export and copies it into the `site` nginx container, so
-  `scripts/deploy.sh` rebuilds it on every update. Google may index it; the admin sends
-  `noindex` on every response. SEO setup and upkeep: `docs/SEO.md`.
+- The repo has two apps (`docs/STRUCTURE_AND_STACK.md`): the admin (`apps/admin`, container
+  `app`) and the public site (`apps/web`, container `site`, a Next.js server like the admin;
+  ARCH D-61, D-62). Both use the same database. `scripts/deploy.sh` rebuilds both on every
+  update. Google may index the public site; the admin sends `noindex` on every response. SEO
+  setup and upkeep: `docs/SEO.md`.
 - DNS (Cloudflare, **DNS only**/grey cloud): A records `@`, `www` and `admin` →
   `51.79.222.104`, plus the Google Search Console `google-site-verification` TXT record on `@`
   (keep it).
 
-- HARU runs in Docker (`docker-compose.prod.yml`): the app and its own database. Nothing of
+- HARU runs in Docker (`docker-compose.prod.yml`): the admin, the public site and their own
+  database. Nothing of
   HARU is reachable from the internet except through Caddy.
 - Data: the database lives in the Docker volume `haru-prod_haru-prod-pgdata`; cookie images in
   `~/HARU/storage/`. Both are in every backup.
@@ -229,9 +230,9 @@ your phone and your computer.
 ## Updating HARU later
 
 **Automatically:** every push to `master` runs `.github/workflows/deploy.yml` on GitHub. It
-first runs `pnpm site:install` and `pnpm verify` (format, lint, types, unit and integration
-tests against a throwaway database, the admin's production build and the public site's static
-export); only if that passes does it sign in to the server and run
+first runs `pnpm verify` (format, lint, types, unit and integration tests against a throwaway
+database, and both apps' production builds) and the public site's browser tests; only if that
+passes does it sign in to the server and run
 `git pull --ff-only && bash scripts/deploy.sh`. A failed check deploys nothing, and a failed
 build leaves the running version in place. Watch it under the repository's **Actions** tab;
 GitHub emails the repository owner when a run fails. **Run workflow** there redeploys by hand.
@@ -293,6 +294,8 @@ to `.env`, reload Caddy and run `bash scripts/deploy.sh`.
 
 ## Public site as a Next.js app (2026-11-03, ARCH D-59)
 
+(History: superseded by "Two apps in one repo" below; the paths here are the old ones.)
+
 The public site moved from the static `site/` folder to the Next.js app in `web/`, built as a
 static export and still served by nginx on `127.0.0.1:3001`. Every URL stays the same. The
 automatic deploy builds the new `site` image by itself, but the site's CSP in
@@ -316,15 +319,45 @@ the reel keeps playing without reloading, and the browser console shows no CSP e
 Until the new Caddy file is in place, the old CSP blocks the site's scripts, fonts and reel, so
 the page loads without them and every link reloads it.
 
-On your Mac (the site has its own dependencies, outside the root pnpm workspace):
+## Two apps in one repo (2026-12-06, ARCH D-61, D-62)
+
+The repo became a pnpm workspace: the admin moved to `apps/admin`, the public site to
+`apps/web`, the database schema to `packages/db`. The public site is now a Next.js server in
+its own container (it was a static export served by nginx), still on `127.0.0.1:3001`, so
+Caddy's address for it is unchanged. Every URL stays the same. The deploy key's command
+(`git pull --ff-only && bash scripts/deploy.sh`), the backups, `.env` and `storage/` are
+unchanged.
+
+The automatic deploy builds and starts both new images by itself. The first one takes longer
+(two Node images instead of one). The public site is down for a few seconds while its container
+is swapped.
+
+Once, on the server, after that deploy has run: the public site now sends its own security
+headers, so Caddy keeps only HSTS for it.
+
+```bash
+cd ~/HARU && sudo cp /etc/caddy/haru.caddy /etc/caddy/haru.caddy.before-two-apps
+sudo cp deploy/haru.caddy /etc/caddy/haru.caddy
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+docker compose -f docker-compose.prod.yml ps
+docker image prune -f
+```
+
+Check: `Valid configuration`; `app`, `site` and `db` are `running` (`healthy`). Then open
+https://harucookies.com and https://harucookies.com/cookies/ on your phone, and sign in at
+https://admin.harucookies.com. Until Caddy is updated, its old headers replace the app's, which
+is harmless today but would block order forms later.
+
+To undo the Caddy step: copy `haru.caddy.before-two-apps` back and reload Caddy.
+
+On your Mac:
 
 | Command | Does |
 |---|---|
-| `pnpm site:install` | Install the site's dependencies (once, and after `web/pnpm-lock.yaml` changes) |
-| `pnpm site:dev` | Dev server at http://127.0.0.1:4321 |
-| `pnpm site:build` | Static export to `web/out/` (also the last step of `pnpm verify`) |
-| `pnpm site:serve` | Serve `web/out/` at http://127.0.0.1:4321, as nginx would |
-| `pnpm test:site` | Build the site and run its Playwright tests against it (`tests/e2e-site/`) |
+| `pnpm web:dev` | Public site dev server at http://127.0.0.1:4321 |
+| `pnpm web:build` | Production build of the public site (also part of `pnpm verify`) |
+| `pnpm web:start` | Serve that build at http://127.0.0.1:4321, as the server does |
+| `pnpm test:e2e:web` | Build the site and run its Playwright tests (`apps/web/tests/e2e/`) |
 
 ## Automatic email replies (Gmail Apps Script, ARCH D-53)
 
@@ -359,11 +392,11 @@ vacation responder and any filter that sends a template, so customers don't get 
 The reply is the designed HTML email in `replyHtml_()` plus the same text in `REPLY_TEXT` for
 apps that show plain text; change both together. The signature is the box sticker's layout as a
 small card (logo and "Your Cookie Moment", a rose line, then phone, email, website, Instagram and
-Facebook with the sticker's icons). It is made of images (`web/public/brand/email/card-*.png`, drawn by
-`scripts/email-signature.ts` when you run `pnpm icons`), because Gmail's dark mode recolours HTML
+Facebook with the sticker's icons). It is made of images (`apps/web/public/brand/email/card-*.png`, drawn by
+`apps/admin/scripts/email-signature.ts` when you run `pnpm icons`), because Gmail's dark mode recolours HTML
 backgrounds and text but not images, so the card looks the same in light and dark mode. Each
 contact row is its own image and link; Facebook becomes a link once `FACEBOOK_URL` is filled in.
-To change a contact, edit it in `scripts/email-signature.ts` and in the script's settings, run
+To change a contact, edit it in `apps/admin/scripts/email-signature.ts` and in the script's settings, run
 `pnpm icons`, deploy the site, raise `CARD_VERSION` and paste the script again.
 Save after a change (no
 need to run `setup`, except after changing `CHECK_EVERY_MINUTES`). To stop, run `stop`.

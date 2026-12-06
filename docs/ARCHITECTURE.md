@@ -1,10 +1,11 @@
 # HARU Admin: Architecture
 
-> Status: **approved by the owner (2026-10-18).** M0 (scaffold, tooling, brand foundation) is implemented, together with the responsive shell from M1. See `docs/IMPLEMENTATION_PLAN.md` for progress.
-> Business requirements live in [`HARU_Admin_System_Plan.md`](../HARU_Admin_System_Plan.md) (the "plan"). If this document disagrees with the plan, the plan wins. Record the conflict in §10 and ask.
+> Status: **v1 is built and live** at https://admin.harucookies.com (owner-approved 2026-10-18, released 2026-10-19).
+> This document is the source of truth for the **admin app** (`apps/admin`): its business rules (§0), formulas (§4), data model (§5), UI (§7), tests (§8), security (§9) and decisions (§10). The repo layout and the stack shared with the public site (`apps/web`) are in [`STRUCTURE_AND_STACK.md`](STRUCTURE_AND_STACK.md). If a change to the admin seems to need a change to §0, ask the owner first.
 
 ## Contents
 
+0. [Business requirements](#0-business-requirements)
 1. [Overview and principles](#1-overview-and-principles)
 2. [Technology stack](#2-technology-stack)
 3. [Module boundaries and folder layout](#3-module-boundaries-and-folder-layout)
@@ -18,6 +19,41 @@
 11. [Open questions and risks](#11-open-questions-and-risks)
 
 ---
+
+## 0. Business requirements
+
+The owner's requirements for the admin, confirmed in October 2026. They were first written in `HARU_Admin_System_Plan.md`, retired on 2026-12-06 (D-63); older decision log entries call them "the plan" and cite its sections. The rest of this document says how each one is built.
+
+### 0.1 Scope
+
+A private, responsive web app to manage raw ingredient inventory and purchase prices, cookie types and their standard recipes, custom recipe calculations for any cookie size and count, baking sessions with production quantities and oven costs, estimated and actual cost per cookie, and historical records and reports. Customer ordering, payments, packaging and monthly finance were left out of v1, with a database that can take them later. The public site (`apps/web`) is where ordering is being built; the admin gets the matching order screens (see `STRUCTURE_AND_STACK.md`).
+
+### 0.2 What each part does
+
+- **Dashboard**: ingredient count and low-stock alerts, estimated stock value, baking sessions and cookies produced, recent sessions, estimated cost per cookie by type, and quick actions (add stock, calculate a recipe, record a baking session).
+- **Ingredients**: name, category, base unit (g, ml or piece), current stock, low-stock threshold, optional supplier and notes. Each ingredient has several **saved purchase options** (pack sizes such as 200 g, 500 g, 1 kg), each with its latest known price. The ingredient is separate from the packs it is bought in.
+- **Purchases**: pick a saved pack size (or add one), enter the number of packs and the price per pack, and confirm whether the price changed. Stock goes up in the base unit, and every purchase keeps its own pack size and price paid. Stock is valued at **weighted-average cost**. Purchases, baking consumption, waste and manual adjustments all go to an auditable stock movement ledger.
+- **Cookie types and recipes**: name, description and optional image; a standard recipe with versions; ingredient quantities; an estimated dough weight (the sum of the ingredients), a field for the measured dough weight (the estimate is used when it is skipped); expected yield and standard raw cookie weight; estimated recipe cost, cost per gram and cost per cookie. Eggs and other countable ingredients are whole pieces in a recipe. A recipe change creates a new version, never overwriting one that history uses.
+- **Calculator**: one cookie type per calculation; enter the number of cookies and the raw dough weight per cookie. It shows the total dough, every scaled ingredient, the estimated cost per cookie and in total, stock warnings and a printable recipe sheet. Example: a recipe makes 600 g of dough; 12 cookies of 70 g need 840 g, so every ingredient scales by 840 / 600 = 1.4. Countable ingredients show fractions (1.4 eggs) but are costed at the rounded-up count (2 eggs). The calculator **never changes stock**. Calculations can be temporary or saved.
+- **Baking sessions**: a date, several cookie types (type and recipe version, raw dough weight per cookie, cookies produced, saleable and waste), total oven time, optional temperature, preheat time and notes, and the ingredient, oven, total and per-cookie costs. **Confirming** a session works out the consumption from the recipe versions, checks stock, deducts it, records the cookies and saves the costs, and it can never deduct twice. Drafts and cancelled sessions use no stock. Confirmed sessions are corrected only through an auditable reversal.
+- **Costing and reports**: estimated vs actual cost; ingredient cost per recipe; cost per cookie by type and weight; cost and oven cost per session and per cookie; consumption and remaining stock; production and waste; historical costs and price changes. Ingredient, oven and future costs (packaging, stickers, sealing, delivery, payment fees) are stored as separate components.
+
+### 0.3 Confirmed business rules
+
+- Currency: Sri Lankan rupees (LKR, shown as `Rs. 1,234.50`).
+- Ingredient stock costing: weighted-average cost.
+- Purchases: choose a saved pack size and the number of packs; add a pack size when needed.
+- Dough weight: an estimate from the ingredients, plus a measured weight; the estimate is used when no measurement is recorded.
+- Eggs: stock in whole pieces; fractional quantities shown when scaling, rounded up for cost (and for deduction, D-01).
+- Oven rate: Rs. 150 per hour (a setting). Oven cost across the cookie types of one session is split by each type's share of raw dough weight; a single type takes all of it.
+- Yield costing: total production cost ÷ cookies produced (saleable + waste); waste is recorded separately.
+- Stock is deducted only when a baking session is confirmed.
+- Calculations can be temporary or saved.
+
+### 0.4 Quality requirements
+
+- Works on phones, tablets, laptops and large desktops (360, 768, 1280 and 1920 px) without sideways scrolling, clipped controls or unreadable text; WCAG 2.2 AA.
+- Secure admin sign-in and server-side authorization; every cost, stock change and calculation validated on the server; transactions for purchases and baking confirmations; recipe versions and cost snapshots; an audit trail for stock movements and corrections; automated tests for costing, scaling, deductions and double submissions; backups and a tested restore.
 
 ## 1. Overview and principles
 
@@ -55,19 +91,18 @@ Principles, in priority order:
 | Package manager | **pnpm** | Lockfile committed. Node version pinned via `.nvmrc` + `engines`. |
 | Lint / format | ESLint (Next config + `typescript-eslint` strict) + Prettier (`prettier-plugin-tailwindcss`) | |
 
-Nothing in the requested stack needed to change. The only addition is the auth library, because the plan says "secure admin login" without naming one.
+Nothing in the requested stack needed to change. The only addition is the auth library, because the requirements say "secure admin login" without naming one. Since D-61 the repo is a pnpm workspace: shared versions live once in the catalog in `pnpm-workspace.yaml`, the schema and Prisma client in `packages/db` and the Decimal/money helpers in `packages/domain` (`STRUCTURE_AND_STACK.md`).
 
 ## 3. Module boundaries and folder layout
 
 ### 3.1 Folder layout
 
+Paths below are inside `apps/admin/`, except the database (`packages/db/prisma/`: `schema.prisma`, `migrations/`) and the shared helpers (`packages/domain/src/`: `decimal.ts`, `money.ts`, `action-result.ts`, `domain-error.ts`, imported as `@haru/domain/<file>`). The whole-repo layout is in `STRUCTURE_AND_STACK.md`.
+
 ```
 public/brand/                 logo.png, logo-mark.png, logo-full.png, logo-full-circle.png + generated sizes (§7.1)
-prisma/
-  schema.prisma
-  migrations/
-  seed.ts                     dev-only sample data
 scripts/
+  seed.ts                     dev-only sample data (pnpm db:seed)
   create-admin.ts             interactive CLI: create/reset an admin user
   generate-icons.ts           builds favicon / app icons from logo.png
 src/
@@ -100,14 +135,12 @@ src/
     layout/           AppShell, Sidebar, MobileNav, PageHeader
     data/             ResponsiveTable, Money, Quantity, EmptyState
   lib/
-    db.ts             PrismaClient singleton (server-only)
-    decimal.ts        Decimal config, parse/serialize helpers
-    money.ts          formatLKR, rounding helpers
+    db.ts             PrismaClient singleton (server-only), made with @haru/db's createPrismaClient
     units.ts          base units, kg→g / L→ml input conversion, display formatting
     auth/auth.ts      Better Auth instance (the only lib/auth file that may use Prisma)
     auth/guard.ts     requireAdmin(), getAdmin(), endCurrentSession()
-    action-result.ts  ActionResult<T> type + helpers
     env.ts            Zod-validated process.env
+    repo-root.ts      finds the repo root (relative IMAGE_STORAGE_DIR is from there)
 tests/
   integration/      Vitest specs against haru_test DB
   e2e/              Playwright specs + fixtures
@@ -118,11 +151,11 @@ tests/
 
 | Layer | May import | Must not |
 |---|---|---|
-| `*.calc.ts` | `lib/decimal`, `lib/units`, `lib/money`, other features' `*.calc.ts` | Prisma, React, `server-only`, I/O, `Date.now()` (pass time in) |
+| `*.calc.ts` | `@haru/domain/decimal`, `@haru/domain/money`, `lib/units`, other features' `*.calc.ts` | Prisma, React, `server-only`, I/O, `Date.now()` (pass time in) |
 | `schemas.ts` | `zod`, `lib/*` pure helpers | Prisma, React |
 | `queries.ts` / `service.ts` | `lib/db`, own `*.calc.ts`, other features' `queries.ts`/`service.ts`/`*.calc.ts` | React, other features' components |
 | `actions.ts` | `lib/auth/guard`, own `schemas.ts`, own `service.ts` | Prisma directly, business maths |
-| `components/` | `components/*`, own `schemas.ts`, types, `lib/money`/`lib/units` formatting, own `actions.ts`. For **live previews only**, own `*.calc.ts`, whose result is never sent to the server as truth | Prisma, `queries.ts`/`service.ts` in client components |
+| `components/` | `components/*`, own `schemas.ts`, types, `@haru/domain/money`/`lib/units` formatting, own `actions.ts`. For **live previews only**, own `*.calc.ts`, whose result is never sent to the server as truth | Prisma, `queries.ts`/`service.ts` in client components |
 
 Every Server Action has the same shape:
 
@@ -162,7 +195,7 @@ All functions in this section live in `*.calc.ts` files and are pure.
 ### 4.1 Numbers, precision and rounding
 
 - **Never use JS `number`** for money, quantities, factors or rates. Use `Decimal` everywhere. `number` is allowed only for integer counts (cookies, packs, minutes) and is converted to `Decimal` before any maths.
-- Configuration: `lib/decimal.ts` exports a decimal.js clone with `{ precision: 40, rounding: ROUND_HALF_UP }` (a clone, so Prisma's own Decimal is untouched). Prisma Decimals are converted to it through strings in `queries.ts`/`service.ts` (D-32).
+- Configuration: `@haru/domain/decimal` (`packages/domain/src/decimal.ts`) exports a decimal.js clone with `{ precision: 40, rounding: ROUND_HALF_UP }` (a clone, so Prisma's own Decimal is untouched). Prisma Decimals are converted to it through strings in `queries.ts`/`service.ts` (D-32).
 - Storage precision (Postgres `NUMERIC`):
 
 | Kind | Column type | Example |
@@ -490,7 +523,7 @@ Purchases are corrected the same way: "reverse purchase" posts an outgoing `REVE
   - **Cookie mark** `public/brand/logo-mark.png` (2000×2000, the cookie alone on transparency). Used wherever the logo is small, or "HARU Cookies" is printed beside it: at 40 px the full logo's lettering is unreadable and its artwork is a few pixels wide.
   - **Stacked logo** `public/brand/logo-full.png` (the cookie over large "HARU COOKIES" lettering, no badge, on transparency; 867×980 once trimmed, portrait). Used where the name should be read at a glance: login, 404 and the loading splash (D-57; the public site's hero logo was dropped by D-59, as its header tab carries the logo).
   - **Stacked logo on a disc** `public/brand/logo-full-circle.png` (2000×2000, the stacked logo on a cream disc). Used where the logo sits on a dark surface: the public site's footer (D-57).
-- `pnpm icons` (`scripts/generate-icons.ts`, `sharp`) builds every size. The mark's empty transparent margin is trimmed, then each image is fitted ("contain") into a padded square, never stretched or cropped. From the mark: `src/app/icon.png` (512), `src/app/apple-icon.png` (180, on cream), `favicon.ico` (16/32/48), the PWA manifest's `public/brand/icon-192.png` and `icon-512.png` (on cream), the in-app `public/brand/mark-256.png`, and for the public site `web/public/favicon.ico`, `web/public/icon-192.png` and `web/public/apple-touch-icon.png` (180, cream). From the stacked logo (trimmed, resized to 480 px wide at its own proportions): the in-app `public/brand/logo-full-480.png` and the public site's `web/public/brand/logo-full.webp` (480×543, no longer shown since D-59). From the disc: the site footer's `web/public/brand/logo-circle.webp` (224). From the full logo: the in-app `public/brand/logo-512.png`, the public site's `web/public/brand/logo.webp` (360), and the Gmail auto-reply's signature card as image slices in `web/public/brand/email/card-*.png` (`scripts/email-signature.ts`: the logo artwork without the empty part of the cream badge, the tagline and the contacts drawn on the cream card, so it looks the same in Gmail's dark mode; the older `email-logo.png`, `email-badge.png` and contact icons stay only for replies already sent).
+- `pnpm icons` (`apps/admin/scripts/generate-icons.ts`, `sharp`; it also writes the public site's logos into `apps/web/public/`) builds every size. The mark's empty transparent margin is trimmed, then each image is fitted ("contain") into a padded square, never stretched or cropped. From the mark: `src/app/icon.png` (512), `src/app/apple-icon.png` (180, on cream), `favicon.ico` (16/32/48), the PWA manifest's `public/brand/icon-192.png` and `icon-512.png` (on cream), the in-app `public/brand/mark-256.png`, and for the public site `web/public/favicon.ico`, `web/public/icon-192.png` and `web/public/apple-touch-icon.png` (180, cream). From the stacked logo (trimmed, resized to 480 px wide at its own proportions): the in-app `public/brand/logo-full-480.png` and the public site's `web/public/brand/logo-full.webp` (480×543, no longer shown since D-59). From the disc: the site footer's `web/public/brand/logo-circle.webp` (224). From the full logo: the in-app `public/brand/logo-512.png`, the public site's `web/public/brand/logo.webp` (360), and the Gmail auto-reply's signature card as image slices in `web/public/brand/email/card-*.png` (`scripts/email-signature.ts`: the logo artwork without the empty part of the cream badge, the tagline and the contacts drawn on the cream card, so it looks the same in Gmail's dark mode; the older `email-logo.png`, `email-badge.png` and contact icons stay only for replies already sent).
 - Always render it with `<BrandLogo variant="full|stacked|mark" size="sm|md|lg|xl" eager? />` (`next/image`, `alt="HARU Cookies"`; `size` sets the height (40/72/120/160 px) and the width follows the source's own aspect ratio: square for `full` and `mark`, portrait for `stacked`; `variant` defaults to `full`). It must not be stretched, cropped, recoloured, have filters applied or be placed on a busy background. When the logo sits beside the visible "HARU Cookies" wordmark, the image uses `alt=""` to avoid repeating the name to screen readers. The component handles this through a `decorative` prop.
 - Where it appears:
 
@@ -498,13 +531,13 @@ Purchases are corrected the same way: "reverse purchase" posts an outgoing `REVE
 |---|---|---|
 | Login screen (centred above the sign-in card) | stacked | `xl` (160 px high), the same as the loading splash |
 | 404 / not-found | stacked | `xl` (160 px high) |
-| Public site header (`web/components/Header.tsx`, the cream tab on the pink band, every page) | mark | `web/public/brand/mark.webp`, one size scale per breakpoint (D-58) |
+| Public site header (`apps/web/src/components/Header.tsx`, the cream tab on the pink band, every page) | mark | `apps/web/public/brand/mark.webp`, one size scale per breakpoint (D-58) |
 | Sidebar header (laptop/desktop), tablet rail, drawer and mobile top bar | mark | `sm` (40 px) |
 | Favicon, apple-touch icon, manifest icons (admin and public site) | mark | generated |
 | Printable recipe sheet header (beside "HARU Cookies") | mark | `md` (72 px) |
 | Empty states | mark | `md` (72 px) |
 | Loading splash (`app/loading.tsx`, `(admin)/loading.tsx`) | stacked | `xl` (160 px high), with a gentle pulse that respects `prefers-reduced-motion` |
-| Public site footer (`web/components/Footer.tsx`, a badge overlapping the closing section, no separate name text) | disc | 128 px |
+| Public site footer (`apps/web/src/components/Footer.tsx`, a badge overlapping the closing section, no separate name text) | disc | 128 px |
 
 ### 7.2 Colour tokens (derived from the logo)
 
@@ -512,7 +545,7 @@ Logo colours sampled from the file (new logo, D-54): cream disc `#FEF7EC`, choco
 
 The theme mirrors the logo: mostly cream and chocolate, with rose as the accent (D-56, replacing D-54's rose primary). Main buttons are the logo's chocolate; rose marks what is selected or clickable (selected nav item, links, focus ring); panels are a neutral oat rather than pink or peach.
 
-Tokens are defined once in `src/app/globals.css` (`:root`, mapped through Tailwind v4 `@theme inline`). Components use **only** token utilities (`bg-primary`, `text-muted-foreground`, …). Hex values appear nowhere else (lint rule in M0: forbid `#[0-9a-f]{3,8}` and `[color:` arbitrary values in `src/**/*.tsx`). The public site (`web/app/globals.css`) has its own palette: the trial pink theme of D-58, under its own names (D-59).
+Tokens are defined once in `apps/admin/src/app/globals.css` (the public site has its own tokens in `apps/web/src/app/globals.css`) (`:root`, mapped through Tailwind v4 `@theme inline`). Components use **only** token utilities (`bg-primary`, `text-muted-foreground`, …). Hex values appear nowhere else (lint rule: forbid `#[0-9a-f]{3,8}` and `[color:` arbitrary values in `src/**/*.tsx`). The public site (`web/app/globals.css`) has its own palette: the trial pink theme of D-58, under its own names (D-59).
 
 | Token | Value | Use | Contrast (measured) |
 |---|---|---|---|
@@ -544,7 +577,7 @@ Status is never shown by colour alone. Badges always include text, and an icon w
 ### 7.3 Typography
 
 - Headings: **Fredoka** (rounded and friendly, echoes the logo lettering), weights 500–600, via `next/font/google`.
-- Body and numbers: **Nunito**. M0 must confirm that its `tnum` feature works. If not, use **Inter** for numerals/tables. All numeric cells use `tabular-nums` and are right-aligned.
+- Body and numbers: **Nunito** (its `tnum` feature works, D-21). All numeric cells use `tabular-nums` and are right-aligned.
 - Base size 16 px (inputs ≥ 16 px so iOS doesn't zoom). Line height 1.5.
 
 ### 7.4 Layout and breakpoints
@@ -562,7 +595,7 @@ Rules:
 
 - No horizontal **page** overflow at any test width. E2E checks `document.documentElement.scrollWidth <= window.innerWidth` on every core page.
 - `<ResponsiveTable>` renders a `<table>` at `md+` and a card list below `md` from the same column definitions. Wide report tables that must stay tabular scroll inside their own `overflow-x-auto` region, with a visible shadow/fade affordance and `tabindex="0"` + `aria-label`.
-- Touch targets ≥ 44×44 px (shadcn defaults are adjusted in M0: `h-11` buttons and inputs).
+- Touch targets ≥ 44×44 px (shadcn defaults are adjusted: `h-11` buttons and inputs).
 - `min-w-0` on flex/grid children so long names wrap instead of overflowing.
 
 ### 7.5 Accessibility (WCAG 2.2 AA)
@@ -640,10 +673,12 @@ Login/logout and redirect when signed out · create ingredient with options + op
 - **Secrets**: `.env` is never committed and `.env.example` documents the keys (`DATABASE_URL`, `DATABASE_URL_TEST`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, optional `IMAGE_STORAGE_DIR`). `env.ts` validates them at startup.
 - **Logging**: structured `console` in v1. Never log passwords, tokens, cookies or full request bodies. Log action name, admin id and error code.
 - **Audit**: `created_by_id` on business rows. The stock ledger is append-only (trigger). Confirm/cancel/reverse record who and when. Reversals require a reason.
-- **Uploads** (M11, D-43): cookie type images through a Server Action (`requireAdmin`, Zod; body limit 2,200 kB). JPG/PNG/WebP up to 2 MB, type read from the first bytes, at most 40 MP decoded, re-encoded by `sharp` to WebP ≤ 1,200 px without metadata, stored as `<uuid>.webp` in `IMAGE_STORAGE_DIR/cookie-types` (outside `public/`, default `storage/cookie-images`). Served only by `GET /api/cookie-types/[id]/image` (`getAdmin()` → 401, `nosniff`, `private` cache); stored names must match the UUID pattern, so a path can't escape the folder.
+- **Uploads** (D-43): cookie type images through a Server Action (`requireAdmin`, Zod; body limit 2,200 kB). JPG/PNG/WebP up to 2 MB, type read from the first bytes, at most 40 MP decoded, re-encoded by `sharp` to WebP ≤ 1,200 px without metadata, stored as `<uuid>.webp` in `IMAGE_STORAGE_DIR/cookie-types` (outside `public/`, default `storage/cookie-images`). Served only by `GET /api/cookie-types/[id]/image` (`getAdmin()` → 401, `nosniff`, `private` cache); stored names must match the UUID pattern, so a path can't escape the folder.
 - **Backups**: `pnpm backup` / `pnpm restore` (`scripts/backup.sh`, `restore.sh`: `pg_dump -Fc` + the image folder, SHA-256 checksums, restore in one transaction after typing the database name; passwords go through `PG*` variables, never the command line). Round trip tested in `tests/integration/operations/backup-restore.test.ts`. Procedure and scheduling: `docs/OPERATIONS.md`. Choosing hosting stays out of scope.
 
 ## 10. Decision log
+
+Entries D-01 to D-60 were written while v1 was built milestone by milestone (M0 to M12, from the retired `docs/IMPLEMENTATION_PLAN.md`) and cite "the plan" (`HARU_Admin_System_Plan.md`, now §0) and old paths (`src/`, `prisma/`, `web/`, now under `apps/` and `packages/`). They are kept as written, as history.
 
 | ID | Date | Decision | Reason |
 |---|---|---|---|
@@ -707,6 +742,9 @@ Login/logout and redirect when signed out · create ingredient with options + op
 | D-58 | 2026-11-03 | A "connect" page on the public site, `https://harucookies.com/connect/` (`site/connect/`, moved to `web/app/connect/` by D-59; owner's request and design reviews 2026-11-03), for the QR code on the thank-you card. A hot pink header band with the logo on a cream tab hung from its top edge, so the logo keeps its own light ground and colours (chocolate HARU 8.73:1, COOKIES in `#BF3F69`, the logo rose one step deeper for text, 4.78:1 on cream; the raw rose fails at 2.87:1); band, tab and mark follow one size scale at phone, tablet and desktop, the tab always overhangs the band by the same rhythm, and below 1024 px the header narrows to the single centred column so the tab sits over the reel. Then the owner's HARU reel (`site/video/haru_main.mp4`, now `web/public/video/haru_main-hd.mp4`: the owner's 26 s, 574×816 clip cut before its "order now" end card (at 22.3 s), re-encoded with ffmpeg at 1.5× speed and given a 0.6 s crossfade from its last shot into its opening shot, so the loop is seamless; since 2026-11-03 rebuilt from the owner's own 720×1280 export (already at 1.5× and without the end card): cropped to the same framing, matched to the old clip (720×1024 from 210 px down), its fade in and out from black dropped (frames 10–433) so the loop never dips, crossfaded from a lossless master and encoded H.264 CRF 22 (`-preset veryslow -tune film`, VMAF 95.8 against the master, i.e. no visible loss; 30 fps, no audio track, 13.5 s, 3.4 MB, a new file name so the 7-day cache can't serve the old one), as the page can't set the playback speed without a script; the original is kept outside the repo. Muted, looping, inline, with a 12 KB poster shown while it loads; it plays under reduced motion too, D-60) in a large rounded frame on a soft blurred glow of the logo's rose and biscuit, a "Hello there, sweet friend!" greeting, Instagram as the one primary button, Facebook, WhatsApp and the website as link rows, call and email buttons, a "tag us" note, and the original site's footer (disc logo over a dark band). Header, page and footer share one container and gutter; from 1024 px the reel sits beside the content and is exactly as tall, and on short screens (phones held sideways) it shrinks to fit the screen height. It has its own stylesheet (`site/connect/connect.css`; since D-59 the one `web/app/globals.css`) and trials a palette for a later app-wide retheme: the original pink theme (hot pink `#D81B55` with white text 4.99:1, `#B0124A` pink text, wine `#3F1410` text, blush `#FDE4EA`/`#F9C3CC`) tied to the logo by its rose (decoration), chocolate (wordmark), biscuit and cream; the app keeps §7.2 until the owner approves. The public CSP gains `media-src 'self'` for the reel (`deploy/haru.caddy`, copied to the server by hand); still no scripts or forms. It is the one page allowed contact links (an exception to D-50; still no ordering or prices); the contacts match `deploy/gmail-auto-reply.gs`. Served as a folder, so the QR code should encode the address with the trailing slash. | A card customer has just received their cookies, so the page thanks them and makes following and messaging HARU one tap. Contact links are exactly what this page is for, and the plan's v1 scope excludes ordering, not contact details. Real footage of the cookies is more engaging than stills, and the portrait frame shows all of it, including the logo at the end. A folder index needs no nginx change. The owner wants to see the pinker palette on one page before retheming the app. |
 | D-59 | 2026-11-03 | The public site moves from the hand-written `site/` folder to a separate small Next.js app in `web/` (owner's request 2026-11-03; supersedes D-50's "static site with no scripts"). Same pins as the admin (Next 16.4.2, React 19.3.1, TypeScript), built as a static export (`output: "export"`, `trailingSlash: true`, `images.unoptimized`) and still served as files by the `site` nginx container, now built from `web/Dockerfile` (node 22.20.0 builds the export, `nginx:1.28.0-alpine` serves `out/`; no bind mount of site files, `deploy/site.nginx.conf` caches mp4 7 days and `/_next/static/` 1 year immutable). `web/` has its own `package.json` and `pnpm-lock.yaml` and is not in the root pnpm workspace; `web/next.config.ts` pins `turbopack.root` and `outputFileTracingRoot` to `web/`. Files: `web/app/layout.tsx` (SVG sprite, skip link, `<Header/>`, `<main>` holding `<Reel/>` and the page, `<Footer/>`; Fredoka and Nunito through `next/font/google`, self-hosted at build time), `web/app/page.tsx` (home), `web/app/connect/page.tsx`, `web/app/not-found.tsx` (exported as `404.html`), `web/app/globals.css` (one stylesheet), `web/components/{Header,Reel,Footer,Icons}.tsx`, and `web/public/` with every asset at the same URL as before (`/images`, `/video`, `/brand` including `/brand/email/*` for the Gmail card, favicons, `robots.txt`, `sitemap.xml`; the header mark moves from `/connect/mark.webp` to `/brand/mark.webp`). The reel's markup is injected as static HTML, because React doesn't write the `muted` attribute in server-rendered HTML and phones won't autoplay without it. The home page keeps its coming-soon content (pill, headline, lede, two in-page buttons, flavours, gift boxes, promises, closing note, disc-logo footer) in the /connect/ theme: the shared pink band header with the cream logo tab, D-58's trial pink palette, and the shared reel in place of the arched photo (the "Home-baked · Small batch · Sri Lanka" sticker on the home page only); the stacked hero logo is dropped. From 1024 px the reel sits left and the content right on both pages, the heading and lede at the top in the same place (the home page's opening-soon pill sits under its lede); on phones both pages show the reel first (owner's review 2026-11-03). The closing note gains a "Contact Us" button to /connect/, connect's "Visit our website" links to `/` in-app, and the footer line follows the page. Still no ordering, prices or forms; /connect/ stays the one page with contact links (D-58). Public CSP (`deploy/haru.caddy`, copied to the server by hand): `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, with Google Fonts removed. Commands: `pnpm site:install`, `site:dev`, `site:build`, `site:serve`, `test:site` (Playwright, `playwright.site.config.ts`, `tests/e2e-site/`); `pnpm verify` ends with `pnpm site:build`, and CI runs `pnpm site:install` first. | The owner wants the reel to keep playing, not reload, when moving between `/` and `/connect/`. Without JavaScript every link reloads the page; in Next the root layout stays mounted across client-side navigation, so the `<video>` keeps playing, and React's `<ViewTransition update="auto">` glides the reel where its size or position differs. Without JavaScript the links still work as full page loads. Next because the admin already uses it. A separate app, not part of the admin, keeps the admin's model (every route behind `requireAdmin()`, its own CSP, `noindex`) unchanged, needs no new server process or database (nginx still serves files), and gives a later storefront a natural home (the export can become a running Next server; ordering and payments stay out of v1). Outside the root workspace because Turbopack otherwise compiles the admin's `src/proxy.ts` into it. `'unsafe-inline'` scripts for Next's inline bootstrap and page-data scripts in a prerendered export (as for the admin, D-48), `'unsafe-inline'` styles for React's `view-transition-name` style attributes and `next/font`, `connect-src 'self'` for the page-data (`.txt`) fetches on navigation; the site still has no forms, cookies or user input. |
 | D-60 | 2026-11-03 | The public site's pinks all come from the logo (owner's choice of five previews, "Logo Rose"): the header band is the logo rose `#E76B8D` (`--rose`) with wine `#3F1410` text (5.22:1; white on it fails at 3.05:1); buttons, the lead link row and pink words use the logo's COOKIES rose `#BF3F69` (`--pink`, white text 5.08:1, 4.78:1 on cream), hover and pink text `#A63A5C` (5.84:1 on cream); the blush tints are the logo rose on cream (`--blush` `#FBE2DE` 15%, `--blush-deep` `#F6C6CB` 35%); `theme-color` follows the band. Replaces D-58's hot pink `#D81B55`/`#B8164A`/`#B0124A` and blush `#FDE4EA`/`#F9C3CC`. The admin app keeps §7.2. Same review: the home hero follows /connect/'s layout (heading and lede in the same place, the opening-soon pill under the lede), /connect/'s lede is two lines from tablet up, the closing button reads "Contact Us", and the reel is rebuilt from the owner's own HD export (D-58). Large screens (owner's review): the stylesheet is in rem and the root size is `max(100%, min(1vw, 1.75vh))`, so up to a 1600×900-sized window it is the reader's text size and beyond it the whole layout grows with the window (1920 ≈ 1.2×, 2560 ≈ 1.6×, 4K ≈ 2.4×) instead of a fixed 1120 px island; from 1024 px the reel is never taller than the screen below the header (1366×768 laptops) and its column is only as wide as the reel, so the content sits beside it; short pages still fill the screen (footer at the bottom, cream canvas). The reel gains a pause/play button (a 44 px disc in its corner, shown once scripts run): an endlessly looping video needs a way to pause it (WCAG 2.2.2), and it is the way to start the video where a phone won't autoplay it (iPhone Low Power Mode; the owner's phones showed it still). Owner decision 2026-11-03: the reel autoplays everywhere, including with the OS Reduce Motion setting and without scripts (the still is no longer shown), because it is a silent, slow, ambient product loop with a visible pause button (WCAG 2.2.2 met); autoplay retries once the video can play and when the tab is visible, never overriding a pause, and where a browser still blocks autoplay (iPhone Low Power Mode, data savers) the visitor's first tap, click or key press starts it. The HD reel is H.264 High level 4.0 (veryslow had raised it to 5.0, which some phones refuse). | The hot pink is a cool raspberry, bluer and louder than the logo's warm rose, so it clashed with the logo. Brand-colour research favours colours that fit the brand and stay consistent with the logo, softer warm tones read as warm and sincere rather than exciting, and large areas look more saturated than swatches, so the band takes the lighter logo rose and the deeper rose is kept for small accents. |
+| D-61 | 2026-12-06 | The repo becomes a pnpm workspace (owner's request): `apps/admin` (this app), `apps/web` (the public site), `packages/db` (the one Prisma schema, migrations and client, `@haru/db`) and `packages/domain` (Decimal, LKR money, `ActionResult`, `DomainError`, `@haru/domain`). Every dependency version is pinned once in the `catalog:` of `pnpm-workspace.yaml`. One root `.env`, one ESLint and Prettier config, `pnpm verify` runs everything. `IMAGE_STORAGE_DIR` is relative to the repo root (`lib/repo-root.ts`), as in `scripts/backup.sh`. Deployment scripts stay at the root (`scripts/deploy.sh` is the deploy key's forced command). | Ordering and payments are coming to the public site and need the same database, schema and money rules as the admin. One repo with shared packages keeps them identical; two apps keep the public, unauthenticated code apart from the admin. Details and reasons: `STRUCTURE_AND_STACK.md`. |
+| D-62 | 2026-12-06 | The public site is no longer a static export: `apps/web` runs `next start` in its own container (`site`, still `127.0.0.1:3001`), with `cacheComponents`, the same database and the cookie images read-only. Pages without data are still prerendered. Its security headers (CSP etc.) move from Caddy into the app (`apps/web/src/lib/security-headers.ts`, `form-action 'self'` so order forms can post); Caddy keeps HSTS and a 1 MB body limit. A sample feature `cookies` (`/cookies/`) shows the layers on live data. | A static export can't take orders or payments. Headers in the app are versioned and tested with the code that needs them (the admin already works this way). |
+| D-63 | 2026-12-06 | `HARU_Admin_System_Plan.md` and `docs/IMPLEMENTATION_PLAN.md` are retired. The admin's business requirements are now §0 of this document; the public site's requirements and plan will be written by the person building it (`STRUCTURE_AND_STACK.md`, "Planning your work"). | v1 is finished, and the old plan's "storefront and payments out of scope" would contradict the new work. |
 
 ## 11. Open questions and risks
 
@@ -714,10 +752,10 @@ Non-blocking. Each has a default that is applied unless the owner says otherwise
 
 1. **Oven minutes when the oven is shared with non-cookie baking**: v1 assumes all session oven time belongs to the cookies in that session.
 2. **Ingredient categories**: the initial enum is in §5.2. Changing it is a small migration.
-3. **Cookie images**: stored on local disk (D-43, built in M11). Revisit the storage (e.g. object storage) when hosting is chosen; the backup covers the folder.
+3. **Cookie images**: stored on local disk (D-43), read by both apps (the public site read-only, D-62). Revisit the storage (e.g. object storage) if the site moves off the single server; the backup covers the folder.
 4. **Expected yield vs produced**: reports show the variance (produced vs `expected_yield × factor`). No business rule depends on it.
-5. **Risk: Prisma `Decimal` serialization.** Passing `Decimal` to client components throws, so query mappers must convert to strings. Mitigated in M3/M4: every `inventory/queries.ts` mapper returns strings, and an integration test checks that query results survive a JSON round trip unchanged.
-6. **Risk: library version drift.** Next.js, Prisma and Better Auth APIs change. M0 pins exact versions (`package.json` has no ranges) and records them here. Pinned at M0 (2026-10-18), on Node 22 (`.nvmrc`), pnpm 11.10, PostgreSQL 16 (Docker `postgres:16-alpine`):
+5. **Risk: Prisma `Decimal` serialization.** Passing `Decimal` to client components throws, so query mappers must convert to strings. Mitigated: every `inventory/queries.ts` mapper returns strings, and an integration test checks that query results survive a JSON round trip unchanged.
+6. **Risk: library version drift.** Next.js, Prisma and Better Auth APIs change. Versions are exact (no ranges), pinned once in the `catalog:` of `pnpm-workspace.yaml` (D-61), and recorded here. Pinned at M0 (2026-10-18), on Node 22 (`.nvmrc`), pnpm 11.10, PostgreSQL 16 (Docker `postgres:16-alpine`):
    next 16.4.2 · react / react-dom 19.3.1 · typescript 6.0.3 · prisma / @prisma/client / @prisma/adapter-pg 7.10.1 · zod 4.6.7 · tailwindcss 4.3.3 · shadcn 4.22.0 (radix-nova) · radix-ui 1.8.1 · lucide-react 1.58.0 · react-hook-form 7.90.0 · @hookform/resolvers 5.9.1 · vitest 5.0.5 · @playwright/test 1.64.1 · @axe-core/playwright 4.14.0 · eslint 9.39.5 · typescript-eslint 8.71.2 · prettier 3.9.10 · sharp 0.35.5. Added in M1: better-auth 1.7.10. Added in M2: decimal.js 10.6.0 (the version Prisma 7.10 already ships), fast-check 4.10.2 (dev).
 7. **Risk: open dev-dependency advisory.** `braces@3.0.3` (GHSA-vfj7-8cjw-p6xm, high, DoS) comes in through `eslint-config-next` and `shadcn`. It's dev-only, and no patched version is published yet. Re-check with `pnpm audit` and add an override once 3.0.4 exists.
 8. **Bundled Next.js docs.** Next 16.4 ships its docs in `node_modules/next/dist/docs/`, and `AGENTS.md` (written by `next dev`) points agents to them. Read them before using a Next API, because several changed in 16.x (`proxy.ts`, `error.tsx` receives `retry` not `reset`, `next/image` `preload` replaces `priority`, `LayoutProps` types from `next typegen`).

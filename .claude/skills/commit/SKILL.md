@@ -50,4 +50,4 @@ Turn the current changes into **several small, logically organised commits** rat
 - `Add ingredient purchase options with confirmed price updates.`
 - `Add stock_movements ledger table and WAC columns.`
 - `Fix oven cost rounding so session shares add up exactly.`
-- `Scaffold M0 tooling and brand theme. Pull the responsive shell forward from M1.`
+- `Move the admin into apps/admin and the schema into packages/db.`

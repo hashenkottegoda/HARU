@@ -31,11 +31,11 @@ Then `pnpm health` checks the settings, the database and pending migrations
 
 1. `pnpm install --frozen-lockfile`
 2. `pnpm verify` (format, lint, types, unit + integration tests, production build).
-3. `pnpm test:e2e` (4 screen widths, accessibility and overflow checks).
+3. `pnpm test:e2e` and `pnpm test:e2e:web` (4 screen widths, accessibility and overflow checks).
 4. `pnpm audit --prod` shows no high or critical issues (dev-only advisories are listed in ARCH §11).
 5. **Take a backup** (§4) of the current data before migrating.
-6. `pnpm exec prisma migrate deploy` (never `migrate dev` or `migrate reset` on real data).
-7. `pnpm build && pnpm start` behind HTTPS. `pnpm start` listens on 127.0.0.1 only: put a reverse
+6. `pnpm db:deploy` (never `migrate dev` or `migrate reset` on real data).
+7. `pnpm build`, then `pnpm --filter @haru/admin start` (and `pnpm web:start`) behind HTTPS. `pnpm start` listens on 127.0.0.1 only: put a reverse
    proxy (with TLS) in front, and add `Strict-Transport-Security` there.
 8. `pnpm admin:create` for the first admin (sign-up is disabled).
 9. `pnpm health https://your-address`, then sign in and open the dashboard.
@@ -82,7 +82,7 @@ pnpm restore backups/haru-20261019T013000Z
 - Existing images are moved aside to `<folder>.before-restore-<time>`, not deleted.
 - Restore into an empty database, or the database the backup came from.
 
-After a restore: `pnpm exec prisma migrate deploy` (if the backup is older than the code),
+After a restore: `pnpm db:deploy` (if the backup is older than the code),
 `pnpm health`, start the app, sign in and check the dashboard's stock value and recent sessions.
 
 **Practice restore** (recommended monthly), without touching real data:
@@ -121,9 +121,10 @@ four screen widths. These need a person:
 
 ## 8. Production status: open gaps and accepted limits
 
-Assessment of 2026-10-19, after go-live (M12). The app, its tests, the deployment and the
-nightly backups are done and verified (see `docs/IMPLEMENTATION_PLAN.md`). What is **not** yet
-in place, most important first; M13 in the plan proposes closing gaps 1–4.
+Assessment of 2026-10-19, after go-live. The app, its tests, the deployment and the nightly
+backups are done and verified. What is **not** yet in place, most important first. Closing
+gaps 1–4 was proposed to the owner and is not approved yet. Before the public site takes real
+orders or payments, these gaps matter more: settle them with the owner first.
 
 ### Open gaps (to fix)
 
@@ -159,7 +160,7 @@ in place, most important first; M13 in the plan proposes closing gaps 1–4.
   which is effectively root. Only the owner signs in to the server.
 - **Images are cached privately in the browser.** On a shared computer, sign out and clear the
   browser's data (§7).
-- **Small known app items** (no data risk; tracked in the plan's progress log):
+- **Small known app items** (no data risk):
   - focus after confirming or reversing a session;
   - no length limit on the reversal reason box;
   - item estimates and the session estimate may differ by up to Rs. 0.0001;
