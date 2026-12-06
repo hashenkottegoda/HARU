@@ -90,6 +90,7 @@ Coordination: never run two agents that edit the same files at the same time (ru
 ## Working rules for Claude
 
 - Before writing code, read the relevant section of `docs/STRUCTURE_AND_STACK.md` or `docs/ARCHITECTURE.md`, and the app's `CLAUDE.md`.
+- Follow SOLID, clean code (readable, maintainable, no duplicated code) and secure-coding practices in every change, as written in `docs/STRUCTURE_AND_STACK.md` §5.1 and §10.
 - Write or update tests in the same change as the code. Pure logic is tested with hand-written expected values (golden examples), never values computed by the code under test.
 - While building, run the targeted unit/integration tests and the new or changed e2e specs at 360 and 1280. Before pushing, run `pnpm verify`. Run the full e2e suite (`pnpm test:e2e`, `pnpm test:e2e:web`, 4 widths) before releasing a larger change.
 - **Pushing to `master` deploys live.** Never push work that hasn't passed `pnpm verify`.

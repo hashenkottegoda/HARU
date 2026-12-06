@@ -7,6 +7,12 @@ rules that keep the public site consistent with the admin app that is already li
 **not** say what to build or in what order. The order flow, the pages and the plan are yours
 to design (see [§12](#12-planning-your-work)).
 
+> **To every coding agent (Claude Code or any other) and every person writing code here:**
+> follow the SOLID principles, clean-code practices (readable, maintainable, no duplicated
+> code) and secure-coding practices in **every** change. They are spelled out for this repo in
+> [§5.1](#51-code-quality-solid-and-clean-code) and [§10](#10-security-rules-for-the-public-site).
+> Code that works but breaks them is not finished.
+
 ---
 
 ## Contents
@@ -16,6 +22,7 @@ to design (see [§12](#12-planning-your-work)).
 3. [Why it is structured this way](#3-why-it-is-structured-this-way)
 4. [The tech stack](#4-the-tech-stack)
 5. [How a feature is built (the layers)](#5-how-a-feature-is-built-the-layers)
+   - [5.1 Code quality: SOLID and clean code](#51-code-quality-solid-and-clean-code)
 6. [The sample feature: `/cookies/`](#6-the-sample-feature-cookies)
 7. [Data, money and the database](#7-data-money-and-the-database)
 8. [Payments (recommended approach)](#8-payments-recommended-approach)
@@ -188,6 +195,53 @@ sold out") are returned as results, not thrown.
 `service.ts` and `lib/db.ts`; no colour values in components; no `Number()`, `parseInt()` or
 `parseFloat()` in `*.calc.ts`; raw SQL only as a tagged template.
 
+### 5.1 Code quality: SOLID and clean code
+
+Every change must follow these. When a rule here and "the quickest way" disagree, this wins.
+
+**SOLID, as it applies in this repo** (functions and modules, not class hierarchies):
+
+| Principle | What it means here |
+|---|---|
+| **S**ingle responsibility | One job per file and per function. The layers in §5 are this rule: pricing logic in `*.calc.ts`, validation in `schemas.ts`, database work in `queries.ts`/`service.ts`, UI in `components/`. A function that validates, calculates *and* saves is three functions. |
+| **O**pen/closed | Add behaviour by adding code, not by editing working code everywhere. Example: a new delivery option or payment method is a new entry in a typed map or a new module behind the same function signature, not another `if` in five files. |
+| **L**iskov substitution | Anything that implements a shared shape must honour it fully. Example: every payment gateway adapter returns the same result type and throws/returns errors the same way, so the order service never needs to know which gateway it is. |
+| **I**nterface segregation | Small, specific types and props. Pass a component only the fields it shows (not a whole database row); a query returns only the columns its page needs. |
+| **D**ependency inversion | Business logic depends on simple inputs, not on infrastructure. `*.calc.ts` gets data and the current time as arguments; services talk to outside systems (gateway, email) through a small module of their own (e.g. `src/lib/payhere.ts`), so they can be replaced and tested. |
+
+**Readable and maintainable**
+
+- Clear names that say what a thing is in business terms (`orderTotal`, `isSoldOut`), not
+  `data`, `temp`, `x`. Functions are verbs, booleans read as questions.
+- Short functions with early returns instead of deep nesting. If you need a comment to explain
+  *what* a block does, extract it into a well-named function. Comments explain *why*.
+- TypeScript `strict` with real types: no `any`, no `as` casts to silence errors, no
+  `@ts-ignore` / `eslint-disable` without a written reason. Let Zod infer input types
+  (`z.infer`) instead of writing them twice.
+- Handle errors on purpose: expected problems return an `ActionResult` with a message the
+  customer understands; unexpected ones are thrown and logged without personal data. Never
+  swallow an error with an empty `catch`.
+- Follow the existing patterns (the `/cookies/` sample, the admin's features) before inventing
+  a new one. Consistency is more valuable than a clever alternative.
+- No dead code, commented-out code, unused exports, `console.log` left behind or TODOs without
+  an owner and a reason. `pnpm lint` and `pnpm format` must be clean.
+
+**No duplicated code (DRY), without over-engineering**
+
+- Before writing a helper, search for one: `@haru/domain` (money, Decimal, results, errors),
+  `apps/web/src/lib/`, the feature's own `*.calc.ts`. Reuse it.
+- A rule lives in exactly one place: one price calculation, one Zod schema shared by the form
+  and the server, one place for each constant (delivery fee, order limits) instead of numbers
+  repeated in several files.
+- Code shared by both apps goes in `packages/`, never copied between `apps/admin` and `apps/web`.
+- But don't build abstractions in advance (generic repositories, base classes, factories,
+  event buses). Extract shared code when the same thing exists **three** times, or when it is a
+  business rule that must never differ. Simple and duplicated twice beats clever and wrong.
+
+**Proven by tests.** Every change comes with tests in the same commit (§11). Pure logic is
+tested with hand-written expected values. Code that is hard to test is usually breaking one of
+the rules above: fix the design, not the test.
+
 ## 6. The sample feature: `/cookies/`
 
 A small, working example of every layer, live at https://harucookies.com/cookies/. Copy its
@@ -314,6 +368,30 @@ it is used.
 - The public site reads the admin's data. **Never expose admin-only data** on a public page or
   route: select only the columns a page needs (never `select *` into a page).
 - The admin's own rules (`requireAdmin()` everywhere, no public sign-up) stay as they are.
+
+**General secure-coding practices** (OWASP Top 10 as the checklist), on top of the rules above:
+
+- **Treat everything from the browser as hostile**: form fields, query strings, cookies,
+  headers, file uploads and the gateway's return URL. Validate type, length and format with
+  Zod; reject unknown fields; never use input to build file paths, SQL or HTML.
+- **Least privilege**: a public page, route or action can do only what a customer needs. A
+  customer can see only their own order (use unguessable IDs or a signed token, never a
+  counting number). Admin features stay behind `requireAdmin()` in `apps/admin`.
+- **No injection**: Prisma's query API or tagged-template SQL only; never `dangerouslySetInnerHTML`
+  with user text; React escapes output, so keep it that way.
+- **Protect the forms**: Server Actions get Next.js's built-in origin checks; add bot
+  protection (Turnstile) and rate limits on anything a stranger can submit. Make repeated
+  submits safe (idempotency) so a double click never creates two orders or two payments.
+- **Payments**: follow §8 exactly. Verify every gateway notification's signature and amount,
+  compare secrets with a constant-time check, and never trust the browser's "success" page.
+- **Fail safely**: error pages and messages never show stack traces, SQL, internal IDs or
+  secrets. Log enough to debug (order ID, error type), never personal or card data.
+- **Dependencies**: add as few as possible, only well-maintained ones, with exact versions in
+  the catalog. Check `pnpm audit` before adding one and before releases.
+- **Secrets**: only in `.env` on the machine that needs them, never in code, logs, test files,
+  screenshots or commit messages; anything sent to the browser is public.
+- Run the `security-reviewer` agent on every feature that handles orders, customer data or
+  payments, and fix what it finds before pushing.
 
 ## 11. Testing
 

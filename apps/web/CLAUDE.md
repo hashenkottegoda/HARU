@@ -4,6 +4,8 @@ The public site at https://harucookies.com, where customers will browse cookies,
 
 **Read first:** `docs/STRUCTURE_AND_STACK.md`: the stack and why (§4), how a feature is built (§5), the sample feature (§6), money and the database (§7), payments (§8), customers and abuse protection (§9), security (§10), testing (§11), planning (§12).
 
+**Code quality is required, not optional:** follow SOLID, clean code with no duplication, and secure-coding practices exactly as written in `docs/STRUCTURE_AND_STACK.md` §5.1 and §10, in every change.
+
 **Requirements and plan:** written by the person building this app, with the owner, in `docs/web/` (`REQUIREMENTS.md`, `PLAN.md`, `DECISIONS.md`). Read them before working and follow the current step. If they don't exist yet, don't invent requirements: ask.
 
 ## Layout
