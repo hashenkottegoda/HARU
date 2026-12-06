@@ -23,7 +23,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@haru/db", "@haru/domain"],
   turbopack: {
     rules: {
-      "*.css": {
+      // Only the site's own stylesheet: next/font's generated CSS must not go through Tailwind.
+      "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
